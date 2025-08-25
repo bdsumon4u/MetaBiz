@@ -1,0 +1,58 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+        php: [8.3]
+
+    name: Application Tests (Shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 👀 Checkout
+        uses: actions/checkout@v5
+
+      - name: 🪄 Setup Environment
+        uses: ./.github/actions/setup
+        with:
+          php-version: ${{ matrix.php }}
+          cache-suffix: shard-${{ matrix.shard }}
+
+      - name: 🎭 Install Playwright Browsers
+        run: npx playwright install --with-deps
+
+      - name: 🗄️ Setup Database
+        run: |
+          sudo systemctl enable mysql.service
+          sudo systemctl start mysql.service
+          mysql --host 127.0.0.1 -uroot -proot -e 'CREATE DATABASE IF NOT EXISTS laravel;'
+          mysql --host 127.0.0.1 -uroot -proot -e "SELECT @@global.secure_file_priv, @@global.local_infile"
+
+      - name: ⚙️ Configure Database Connection
+        run: |
+          # Update database credentials for CI testing
+          sed -i 's/DB_HOST=.*/DB_HOST=127.0.0.1/' .env
+          sed -i 's/DB_PORT=.*/DB_PORT=3306/' .env
+          sed -i 's/DB_DATABASE=.*/DB_DATABASE=laravel/' .env
+          sed -i 's/DB_USERNAME=.*/DB_USERNAME=root/' .env
+          sed -i 's/DB_PASSWORD=.*/DB_PASSWORD=root/' .env
+
+      - name: 🔄 Run Migrations
+        run: php artisan migrate --force -v
+
+      - name: 📊 Run Type Coverage
+        run: composer test:type-coverage
+
+      - name: 🧪 Run Tests (Shard ${{ matrix.shard }}/4)
+        run: php artisan test --shard ${{ matrix.shard }}/4 --ci -p

@@ -1,24 +1,41 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "hotash/laravel-starter-kit",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "A modern Laravel starter kit with best practices and developer tools.",
+    "keywords": [
+        "hotash",
+        "laravel",
+        "framework",
+        "starter-kit",
+        "hotash-starter-kit",
+        "laravel-starter-kit",
+        "filament-starter-kit"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.2",
         "laravel/framework": "^12.0",
-        "laravel/tinker": "^2.10.1"
+        "laravel/tinker": "^2.10.1",
+        "nunomaduro/essentials": "^0.1.0"
     },
     "require-dev": {
+        "barryvdh/laravel-debugbar": "^3.16",
+        "driftingly/rector-laravel": "^2.0",
         "fakerphp/faker": "^1.23",
-        "laravel/pail": "^1.2.2",
+        "larastan/larastan": "^3.6",
+        "laravel/boost": "^1.0",
+        "laravel/pail": "^1.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
         "pestphp/pest": "^4.0",
-        "pestphp/pest-plugin-laravel": "^4.0"
+        "pestphp/pest-plugin-browser": "^4.0",
+        "pestphp/pest-plugin-faker": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0",
+        "pestphp/pest-plugin-livewire": "^4.0",
+        "pestphp/pest-plugin-type-coverage": "^4.0"
     },
     "autoload": {
         "psr-4": {
@@ -52,10 +69,47 @@
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"php artisan pail --timeout=0\" \"npm run dev\" --names=server,queue,logs,vite --kill-others"
         ],
-        "test": [
-            "@php artisan config:clear --ansi",
-            "@php artisan test"
-        ]
+        "lint:fix": [
+            "pint --dirty",
+            "npm run lint:fix"
+        ],
+        "lint:test": [
+            "pint --test",
+            "npm run lint:test"
+        ],
+        "analyse": "phpstan analyse --memory-limit=2G",
+        "analyse:full": "phpstan analyse --memory-limit=-1",
+        "analyse:test": "phpstan analyse --memory-limit=2G --error-format=table --ansi",
+        "rector:run": "rector process --ansi",
+        "rector:dry": "rector --dry-run --ansi",
+        "test:type": "pest --type-coverage --min=100",
+        "test:unit": "pest --parallel --ci --colors=always --min=100",
+        "test:coverage": "pest --coverage",
+        "test:browser": "pest --group=browser",
+        "test:all": [
+            "@lint:test",
+            "@analyse:test",
+            "@test:type",
+            "@test:unit",
+            "@test:browser"
+        ],
+        "test:quick": [
+            "@lint:test",
+            "@analyse",
+            "@test:type",
+            "@test:unit"
+        ],
+        "test:fix": [
+            "@rector:run",
+            "@lint:fix",
+            "@test:all"
+        ],
+        "setup": [
+            "@php artisan migrate:fresh --seed",
+            "@php artisan storage:link"
+        ],
+        "schedule": "npx concurrently -c \"#93c5fd\" \"php artisan schedule:work\" --names=schedule",
+        "queue": "npx concurrently -c \"#93c5fd\" \"php artisan queue:listen --tries=1\" --names=queue"
     },
     "extra": {
         "laravel": {
