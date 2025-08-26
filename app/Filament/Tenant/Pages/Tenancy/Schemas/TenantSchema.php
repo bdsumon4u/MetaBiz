@@ -12,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Operation;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -28,18 +29,7 @@ final class TenantSchema
                     Wizard\Step::make('General')
                         ->schema([
                             self::nameField(),
-                            self::subdomainField(),
-                            // Custom domain for edit
-                            TextInput::make('custom_domain')
-                                ->label('Custom Domain')
-                                ->hint('Enter your full custom domain (e.g., yourdomain.com)')
-                                ->required()
-                                ->maxLength(255)
-                                ->regex('/^[a-zA-Z0-9][a-zA-Z0-9-]{1,61}[a-zA-Z0-9]\\.[a-zA-Z]{2,}$/')
-                                ->unique('tenants', 'domain', ignoreRecord: true)
-                                ->prefixIcon('heroicon-o-globe-alt')
-                                ->visibleOn('edit')
-                                ->columnSpanFull(),
+                            self::domainField(),
                             ...self::contactFields(),
                             self::aboutField(),
                         ])
@@ -97,12 +87,17 @@ final class TenantSchema
         return $field;
     }
 
-    private static function subdomainField(): TextInput
+    private static function domainField(): TextInput
     {
         return TextInput::make('domain')
-            ->label('Subdomain')
             ->placeholder('e.g., acme')
-            ->helperText('This will be your subdomain prefix. You can switch to a custom domain later from the profile settings.')
+            ->hint(function (string $operation): string {
+                return match ($operation) {
+                    Operation::Create->value => 'Enter your subdomain prefix',
+                    Operation::Edit->value => 'Enter your full custom domain (e.g., yourdomain.com)',
+                    default => '',
+                };
+            })
             ->required()
             ->maxLength(63)
             ->minLength(3)
@@ -110,7 +105,10 @@ final class TenantSchema
             ->regex('/^[a-z0-9-]+$/')
             ->unique(ignoreRecord: true)
             ->prefixIcon('heroicon-o-globe-alt')
-            ->suffix('.'.domain())
+            ->suffix(fn (string $operation): string => match ($operation) {
+                Operation::Edit->value => '',
+                default => subdomain(''),
+            })
             ->live(debounce: 500)
             ->afterStateUpdated(function (Set $set, ?string $state): void {
                 $set('domain', Str::slug((string) $state));
