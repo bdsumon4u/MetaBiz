@@ -10,6 +10,7 @@ export default defineConfig({
                 "resources/js/app.js",
                 "resources/css/filament/public/theme.css",
                 "resources/css/filament/sentinel/theme.css",
+                "resources/css/filament/tenant/theme.css",
             ],
             refresh: true,
         }),
