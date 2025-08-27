@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Tenant\Pages\Tenancy\Schemas;
 
 use Closure;
+use Exception;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Textarea;
@@ -91,12 +92,10 @@ final class TenantSchema
     {
         return TextInput::make('domain')
             ->placeholder('e.g., acme')
-            ->hint(function (string $operation): string {
-                return match ($operation) {
-                    Operation::Create->value => 'Enter your subdomain prefix',
-                    Operation::Edit->value => 'Enter your full custom domain (e.g., yourdomain.com)',
-                    default => '',
-                };
+            ->hint(fn (string $operation): string => match ($operation) {
+                Operation::Create->value => 'Enter your subdomain prefix',
+                Operation::Edit->value => 'Enter your full custom domain (e.g., yourdomain.com)',
+                default => '',
             })
             ->required()
             ->maxLength(63)
@@ -123,7 +122,60 @@ final class TenantSchema
                     $fail('This subdomain is reserved. Please choose a different one.');
                 }
             })
+            ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                // DNS validation for custom domains
+                if (Str::contains($value, '.')) {
+                    if (! self::validateCustomDomain($value)) {
+                        $fail('This domain does not point to our server. Please ensure your DNS records (CNAME/A) are properly configured to point to: '.domain());
+                    }
+                } else {
+                    // For subdomains, check if they resolve to our server
+                    $fullDomain = $value.'.'.domain();
+                    if (! self::validateSubdomain($fullDomain)) {
+                        $fail('This subdomain does not resolve to our server. Please check your DNS configuration.');
+                    }
+                }
+            })
             ->columnSpanFull();
+    }
+
+    private static function validateCustomDomain(string $domain): bool
+    {
+        try {
+            $records = dns_get_record($domain, DNS_A + DNS_CNAME);
+            $serverIP = gethostbyname(domain());
+
+            foreach ($records as $record) {
+                if (isset($record['target'])) {
+                    // CNAME record - check if it points to our domain
+                    $targetIP = gethostbyname($record['target']);
+                    if ($targetIP === $serverIP) {
+                        return true;
+                    }
+                } elseif (isset($record['ip'])) {
+                    // A record - check if it points to our server IP
+                    if ($record['ip'] === $serverIP) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        } catch (Exception) {
+            return false;
+        }
+    }
+
+    private static function validateSubdomain(string $fullDomain): bool
+    {
+        try {
+            $serverIP = gethostbyname(domain());
+            $subdomainIP = gethostbyname($fullDomain);
+
+            return $subdomainIP === $serverIP;
+        } catch (Exception) {
+            return false;
+        }
     }
 
     private static function contactFields(): array

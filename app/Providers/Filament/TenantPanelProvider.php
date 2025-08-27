@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Filament\Tenant\Clusters\Settings\SettingsCluster;
 use App\Filament\Tenant\Pages\Dashboard;
-use App\Filament\Tenant\Pages\Tenancy\EditTenantProfile;
 use App\Filament\Tenant\Pages\Tenancy\RegisterTenant;
 use App\Http\Middleware\IgnoreTenantOnHostDomain;
 use App\Http\Middleware\SetTenantConfig;
@@ -61,6 +61,7 @@ final class TenantPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->discoverResources(in: app_path('Filament/Tenant/Resources'), for: 'App\Filament\Tenant\Resources')
             ->discoverPages(in: app_path('Filament/Tenant/Pages'), for: 'App\Filament\Tenant\Pages')
+            ->discoverClusters(in: app_path('Filament/Tenant/Clusters'), for: 'App\Filament\Tenant\Clusters')
             ->pages([
                 Dashboard::class,
             ])
@@ -97,9 +98,10 @@ final class TenantPanelProvider extends PanelProvider
             ->tenantDomain('{tenant:domain?}')
             ->tenantMenuItems([
                 'register' => fn (Action $action): Action => $action->visible(fn (): bool => optional(Filament::auth()->user())->tenants()->count() < 4),
+                // 'profile' => fn (Action $action): Action => $action->url(SettingsCluster::getUrl())
             ])
             ->tenantRegistration(RegisterTenant::class)
-            ->tenantProfile(EditTenantProfile::class)
+            ->tenantProfile(SettingsCluster::class)
             ->viteTheme('resources/css/filament/tenant/theme.css')
             ->unsavedChangesAlerts()
             ->spa(hasPrefetching: true);
