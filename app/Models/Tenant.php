@@ -21,24 +21,9 @@ final class Tenant extends Model implements HasAvatar
 
     protected $fillable = ['name', 'domain', 'email', 'phone', 'about', 'logo', 'favicon', 'social'];
 
-    public static function generateSlug(string $name): string
-    {
-        $baseSlug = Str::slug($name);
-        $slug = $baseSlug;
-        $counter = 1;
-
-        // Check if slug already exists and append number if needed
-        while (self::query()->where('domain', $slug)->exists()) {
-            $slug = $baseSlug.'-'.$counter;
-            $counter++;
-        }
-
-        return $slug;
-    }
-
     public function resolveRouteBinding($value, $field = null) // @pest-ignore-type
     {
-        if ($value === domain()) {
+        if ($value === domain() && $field === 'domain') {
             return Filament::getUserDefaultTenant(Filament::auth()->user());
         }
 
@@ -126,16 +111,12 @@ final class Tenant extends Model implements HasAvatar
     protected static function booted(): void
     {
         self::creating(function (Tenant $tenant): void {
-            if (blank($tenant->domain)) {
-                $tenant->domain = self::generateSlug($tenant->name);
+            if (filled($tenant->path)) {
+                return;
             }
-        });
-
-        self::updating(function (Tenant $tenant): void {
-            // Ensure domain is always set when updating
-            if (blank($tenant->domain)) {
-                $tenant->domain = self::generateSlug($tenant->name);
-            }
+            // Check if path already exists and append number if needed
+            while (self::query()->where('path', $path = Str::random(10))->exists());
+            $tenant->path = $path;
         });
     }
 

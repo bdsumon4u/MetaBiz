@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\HomePage;
+use App\Http\Middleware\OptTenant;
+use App\Models\Tenant;
 use Filament\FontProviders\GoogleFontProvider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -41,7 +43,7 @@ final class PublicPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
-                HomePage::class,
+                // HomePage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
@@ -57,7 +59,10 @@ final class PublicPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                OptTenant::class,
             ])
+            ->tenant(Tenant::class, 'domain')
+            ->tenantDomain('{tenant:domain?}')
             ->viteTheme('resources/css/filament/public/theme.css')
             ->unsavedChangesAlerts()
             ->spa(hasPrefetching: true);

@@ -38,7 +38,7 @@ final class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->path('panel')
+            ->path('admin')
             ->login()
             ->registration()
             ->passwordReset()
@@ -94,8 +94,8 @@ final class AdminPanelProvider extends PanelProvider
                 EmailAuthentication::make(),
             ])
             // ->strictAuthorization()
-            ->tenant(Tenant::class, 'id')
-            // ->tenantDomain('{tenant:domain?}')
+            ->tenant(Tenant::class, 'domain')
+            ->tenantDomain('{tenant:domain?}')
             ->tenantMenuItems([
                 'register' => fn (Action $action): Action => $action->visible(fn (): bool => optional(Filament::auth()->user())->tenants()->count() < 4),
                 // 'profile' => fn (Action $action): Action => $action->url(SettingsCluster::getUrl())

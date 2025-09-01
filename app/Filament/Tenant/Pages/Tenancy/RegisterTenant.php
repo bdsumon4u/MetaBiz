@@ -32,11 +32,6 @@ final class RegisterTenant extends BaseRegisterTenant
 
     protected function handleRegistration(array $data): Tenant
     {
-        // Ensure domain is set (either from user input or auto-generated)
-        if (blank($data['domain'])) {
-            $data['domain'] = Tenant::generateSlug($data['name']);
-        }
-
         $tenant = Tenant::query()->create(Arr::only($data, ['domain', 'name', 'email', 'phone', 'about', 'logo', 'favicon', 'social']));
         $tenant->users()->attach(Filament::auth()->user(), ['is_owner' => true]);
 
