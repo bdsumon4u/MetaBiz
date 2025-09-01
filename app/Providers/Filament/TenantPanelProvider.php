@@ -33,12 +33,31 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 final class TenantPanelProvider extends PanelProvider
 {
+    public function register(): void
+    {
+        Filament::registerPanel(
+            fn (): Panel => $this->panel(
+                Panel::make()
+                    ->id('tenant')
+                    ->path('tenant')
+                    ->tenant(Tenant::class, 'id')
+            ),
+        );
+
+        Filament::registerPanel(
+            fn (): Panel => $this->panel(
+                Panel::make()
+                    ->id('admin')
+                    ->path('admin')
+                    ->tenant(Tenant::class, 'domain')
+                    ->tenantDomain('{tenant:domain?}')
+            ),
+        );
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
-            ->default()
-            ->id('tenant')
-            ->path('tenant')
             ->login()
             ->registration()
             ->passwordReset()
@@ -94,7 +113,6 @@ final class TenantPanelProvider extends PanelProvider
                 EmailAuthentication::make(),
             ])
             // ->strictAuthorization()
-            ->tenant(Tenant::class, 'id')
             ->tenantMenuItems([
                 'register' => fn (Action $action): Action => $action->visible(fn (): bool => optional(Filament::auth()->user())->tenants()->count() < 4),
                 // 'profile' => fn (Action $action): Action => $action->url(SettingsCluster::getUrl())

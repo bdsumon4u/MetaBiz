@@ -6,8 +6,8 @@ namespace App\Filament\Pages;
 
 use App\Models\Tenant;
 use BackedEnum;
-use Filament\Facades\Filament;
 use Filament\Pages\Page;
+use Illuminate\Support\Str;
 
 final class HomePage extends Page
 {
@@ -19,11 +19,29 @@ final class HomePage extends Page
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-home';
 
+    private ?Tenant $tenant = null;
+
+    public function mount(): void
+    {
+        $domain = request()->getHost();
+
+        if ($domain === domain()) {
+            return;
+        }
+
+        if (Str::endsWith($domain, subdomain())) {
+            $domain = Str::beforeLast($domain, subdomain());
+        }
+
+        $this->tenant = Tenant::query()
+            ->where('domain', $domain)
+            ->first();
+    }
+
     public function getHeading(): string
     {
-        if ($tenant = Filament::getTenant()) {
-            /** @var Tenant $tenant */
-            return $tenant->name."'s Home";
+        if ($this->tenant instanceof Tenant) {
+            return $this->tenant->name."'s Home";
         }
 
         return 'Home Page';
