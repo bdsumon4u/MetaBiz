@@ -131,7 +131,7 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $panel->getId() === 'tenant';
+        return in_array($panel->getId(), ['tenant', 'admin']);
     }
 
     /**
