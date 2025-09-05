@@ -27,6 +27,7 @@ use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
@@ -127,5 +128,10 @@ final class TenantPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/tenant/theme.css')
             ->unsavedChangesAlerts()
             ->spa(hasPrefetching: true);
+    }
+
+    public function boot(): void
+    {
+        Model::resolveRelationUsing('tenant', fn (Model $model) => $model->belongsTo(Tenant::class, 'tenant_id'));
     }
 }
