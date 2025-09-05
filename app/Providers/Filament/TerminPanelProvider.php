@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Filament\Termin\Pages\Auth\LoginPage;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Auth\MultiFactor\Email\EmailAuthentication;
 use Filament\FontProviders\GoogleFontProvider;
@@ -24,14 +25,14 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
-final class SentinelPanelProvider extends PanelProvider
+final class TerminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
         return $panel
-            ->id('sentinel')
-            ->path('manage')
-            ->login()
+            ->id('termin')
+            ->path('termin')
+            ->login(LoginPage::class)
             ->passwordReset()
             ->emailVerification()
             ->profile(isSimple: false)
@@ -48,12 +49,12 @@ final class SentinelPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->databaseNotificationsPolling(null)
             ->databaseTransactions()
-            ->discoverResources(in: app_path('Filament/Sentinel/Resources'), for: 'App\Filament\Sentinel\Resources')
-            ->discoverPages(in: app_path('Filament/Sentinel/Pages'), for: 'App\Filament\Sentinel\Pages')
+            ->discoverResources(in: app_path('Filament/Termin/Resources'), for: 'App\Filament\Termin\Resources')
+            ->discoverPages(in: app_path('Filament/Termin/Pages'), for: 'App\Filament\Termin\Pages')
             ->pages([
                 Dashboard::class,
             ])
-            ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\Filament\Admin\Widgets')
+            ->discoverWidgets(in: app_path('Filament/Termin/Widgets'), for: 'App\Filament\Termin\Widgets')
             ->widgets([
                 AccountWidget::class,
                 FilamentInfoWidget::class,
@@ -69,7 +70,7 @@ final class SentinelPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
-            ->authGuard('admin')
+            ->authGuard('termin')
             ->authMiddleware([
                 Authenticate::class,
             ])
@@ -77,9 +78,9 @@ final class SentinelPanelProvider extends PanelProvider
                 AppAuthentication::make()
                     ->recoverable(),
                 EmailAuthentication::make(),
-            ], isRequired: true)
+            ], isRequired: false)
             ->strictAuthorization()
-            ->viteTheme('resources/css/filament/sentinel/theme.css')
+            ->viteTheme('resources/css/filament/termin/theme.css')
             ->unsavedChangesAlerts()
             ->spa(hasPrefetching: true);
     }

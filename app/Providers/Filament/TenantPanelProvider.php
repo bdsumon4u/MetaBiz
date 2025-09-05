@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Filament\Tenant\Clusters\Settings\SettingsCluster;
+use App\Filament\Tenant\Pages\Auth\LoginPage;
 use App\Filament\Tenant\Pages\Dashboard;
 use App\Filament\Tenant\Pages\Tenancy\RegisterTenant;
-use App\Http\Middleware\IgnoreTenantOnHostDomain;
+use App\Http\Middleware\BlockRootDomainAccess;
 use App\Http\Middleware\SetTenantConfig;
 use App\Models\Tenant;
 use Filament\Actions\Action;
@@ -38,19 +39,24 @@ final class TenantPanelProvider extends PanelProvider
         Filament::registerPanel(
             fn (): Panel => $this->panel(
                 Panel::make()
-                    ->id('tenant')
-                    ->path('tenant')
-                    ->tenant(Tenant::class, 'id')
+                    ->id('admin')
+                    ->path('admin')
+                    ->tenant(Tenant::class, 'domain')
+                    ->tenantDomain('{tenant:domain}')
+                    ->tenantMenu(false)
+                    ->middleware([
+                        BlockRootDomainAccess::class,
+                    ]),
             ),
         );
 
         Filament::registerPanel(
             fn (): Panel => $this->panel(
                 Panel::make()
-                    ->id('admin')
-                    ->path('admin')
-                    ->tenant(Tenant::class, 'domain')
-                    ->tenantDomain('{tenant:domain?}')
+                    ->id('tenant')
+                    ->path('tenant')
+                    ->domain(domain())
+                    ->tenant(Tenant::class, 'slug')
             ),
         );
     }
@@ -58,7 +64,7 @@ final class TenantPanelProvider extends PanelProvider
     public function panel(Panel $panel): Panel
     {
         return $panel
-            ->login()
+            ->login(LoginPage::class)
             ->registration()
             ->passwordReset()
             ->emailVerification()
@@ -99,7 +105,6 @@ final class TenantPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
-                IgnoreTenantOnHostDomain::class,
             ])
             ->tenantMiddleware([
                 SetTenantConfig::class,
@@ -111,7 +116,7 @@ final class TenantPanelProvider extends PanelProvider
                 AppAuthentication::make()
                     ->recoverable(),
                 EmailAuthentication::make(),
-            ])
+            ], isRequired: false)
             // ->strictAuthorization()
             ->tenantMenuItems([
                 'register' => fn (Action $action): Action => $action->visible(fn (): bool => optional(Filament::auth()->user())->tenants()->count() < 4),

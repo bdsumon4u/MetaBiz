@@ -19,7 +19,7 @@ final class Tenant extends Model implements HasAvatar
     /** @use HasFactory<\Database\Factories\TenantFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'domain', 'email', 'phone', 'about', 'logo', 'favicon', 'social'];
+    protected $fillable = ['name', 'slug', 'domain', 'email', 'phone', 'about', 'logo', 'favicon', 'social'];
 
     public function resolveRouteBinding($value, $field = null) // @pest-ignore-type
     {
@@ -111,12 +111,11 @@ final class Tenant extends Model implements HasAvatar
     protected static function booted(): void
     {
         self::creating(function (Tenant $tenant): void {
-            if (filled($tenant->path)) {
+            if (filled($tenant->slug)) {
                 return;
             }
-            // Check if path already exists and append number if needed
-            while (self::query()->where('path', $path = Str::random(10))->exists());
-            $tenant->path = $path;
+            // Check if slug already exists and append number if needed
+            while (self::query()->where('slug', $tenant->slug = Str::slug(Str::random(10)))->exists());
         });
     }
 

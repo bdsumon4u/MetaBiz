@@ -42,9 +42,13 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
-        'admin' => [
+        'client' => [
             'driver' => 'session',
-            'provider' => 'admins',
+            'provider' => 'clients',
+        ],
+        'termin' => [
+            'driver' => 'session',
+            'provider' => 'termins',
         ],
     ],
 
@@ -71,9 +75,14 @@ return [
             'model' => env('AUTH_MODEL', App\Models\User::class),
         ],
 
-        'admins' => [
+        'clients' => [
             'driver' => 'eloquent',
-            'model' => env('SENTINEL_MODEL', App\Models\Admin::class),
+            'model' => env('CLIENT_MODEL', App\Models\Client::class),
+        ],
+
+        'termins' => [
+            'driver' => 'eloquent',
+            'model' => env('TERMIN_MODEL', App\Models\Termin::class),
         ],
 
         // 'users' => [
@@ -108,9 +117,15 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
-        'admins' => [
+        'clients' => [
             'provider' => 'admins',
-            'table' => env('SENTINEL_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'table' => env('ADMIN_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+        'termins' => [
+            'provider' => 'termins',
+            'table' => env('TERMIN_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
             'throttle' => 60,
         ],

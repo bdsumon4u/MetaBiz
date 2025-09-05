@@ -25,6 +25,24 @@ final class RegisterTenant extends BaseRegisterTenant
         return 'Register Tenant';
     }
 
+    public function mount(): void
+    {
+        parent::mount();
+
+        if (! app()->isProduction()) {
+            $this->form->fill([
+                'domain' => 'acme',
+                'name' => 'Acme',
+                'email' => 'acme@hotash.tech',
+                'phone' => '01717171717',
+                'about' => 'Acme is a company that makes widgets. It is a great company.',
+                'street' => '123 Main St, Anytown, USA',
+                'district' => 'Anytown',
+                'city' => 'Anytown',
+            ]);
+        }
+    }
+
     public function form(Schema $schema): Schema
     {
         return TenantSchema::configure($schema);

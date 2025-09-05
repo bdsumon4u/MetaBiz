@@ -35,7 +35,7 @@ final class HomePage extends Page
 
         $this->tenant = Tenant::query()
             ->where('domain', $domain)
-            ->first();
+            ->firstOrFail();
     }
 
     public function getHeading(): string

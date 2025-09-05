@@ -16,7 +16,8 @@ final class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            AdminSeeder::class,
+            TerminSeeder::class,
+            ClientSeeder::class,
         ]);
 
         // User::factory(10)->create();

@@ -17,8 +17,8 @@ final class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(LoginResponseContract::class, LoginResponse::class);
-        $this->app->bind(RegistrationResponseContract::class, RegistrationResponse::class);
+        // $this->app->bind(LoginResponseContract::class, LoginResponse::class);
+        // $this->app->bind(RegistrationResponseContract::class, RegistrationResponse::class);
     }
 
     /**
