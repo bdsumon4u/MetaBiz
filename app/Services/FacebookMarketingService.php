@@ -382,7 +382,7 @@ final readonly class FacebookMarketingService
             $accounts = [];
             foreach ($adAccounts as $adAccount) {
                 $accountData = $this->transformAdAccountData($adAccount, $businessManagerId);
-                $accounts[] = array_merge($accountData, $this->getSpendingInsights($adAccount->{AdAccountFields::ID}, $this->accessToken));
+                $accounts[] = array_merge($accountData, $this->getSpendingInsights($adAccount->{AdAccountFields::ID}));
             }
 
             return [
@@ -688,8 +688,8 @@ final readonly class FacebookMarketingService
                 return $basicData;
             }
 
-            $spendingData = $this->getSpendingInsights($adAccountId, $token);
-            $performanceData = $this->getPerformanceMetrics($adAccountId, $token);
+            $spendingData = $this->getSpendingInsights($adAccountId);
+            $performanceData = $this->getPerformanceMetrics($adAccountId);
 
             return array_merge($basicData, $spendingData, $performanceData);
         } catch (Exception $e) {
@@ -977,7 +977,7 @@ final readonly class FacebookMarketingService
     /**
      * Get spending insights for an ad account
      */
-    private function getSpendingInsights(string $adAccountId, string $accessToken): array
+    private function getSpendingInsights(string $adAccountId): array
     {
         try {
             $adAccount = new FacebookAdAccount($adAccountId);
@@ -1043,7 +1043,7 @@ final readonly class FacebookMarketingService
     /**
      * Get performance metrics for an ad account
      */
-    private function getPerformanceMetrics(string $adAccountId, string $accessToken): array
+    private function getPerformanceMetrics(string $adAccountId): array
     {
         try {
             $adAccount = new FacebookAdAccount($adAccountId);

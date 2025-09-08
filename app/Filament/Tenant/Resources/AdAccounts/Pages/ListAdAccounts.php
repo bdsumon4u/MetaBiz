@@ -122,38 +122,34 @@ final class ListAdAccounts extends ListRecords
                         ->success()
                         ->send();
                 })
-                ->schema(fn () => [
+                ->schema(fn (): array => [
                     Section::make('Select Source')->components([
                         Hidden::make('available_ad_account_map'),
                         Hidden::make('available_ad_account_options'),
-                        Hidden::make('loading')->default(false),
                         Select::make('business_manager_id')
                             ->label('Business Manager')
                             ->options(fn () => \App\Models\BusinessManager::query()->pluck('name', 'id'))
                             ->searchable()
                             ->required()
                             ->live()
-                            ->afterStateUpdated(function ($state, callable $set) {
-                                $set('loading', true);
+                            ->afterStateUpdated(function (mixed $state, callable $set): void {
                                 if (blank($state)) {
                                     $set('available_ad_account_map', []);
                                     $set('available_ad_account_options', []);
-                                    $set('loading', false);
 
                                     return;
                                 }
-                                $bm = \App\Models\BusinessManager::find($state);
+                                $bm = \App\Models\BusinessManager::query()->find($state);
                                 if (! $bm) {
                                     $set('available_ad_account_map', []);
                                     $set('available_ad_account_options', []);
-                                    $set('loading', false);
 
                                     return;
                                 }
                                 $service = new \App\Services\FacebookMarketingService();
                                 $all = $service->getBusinessManagerAdAccounts($bm->bm_id, $bm->access_token);
                                 $existing = \App\Models\AdAccount::query()->where('business_manager_id', $bm->id)->pluck('act_id')->toArray();
-                                $available = $all->filter(fn (array $a) => ! in_array($a['act_id'], $existing));
+                                $available = $all->filter(fn (array $a): bool => ! in_array($a['act_id'], $existing));
                                 $map = [];
                                 $options = [];
                                 foreach ($available as $a) {
@@ -162,27 +158,23 @@ final class ListAdAccounts extends ListRecords
                                 }
                                 $set('available_ad_account_map', $map);
                                 $set('available_ad_account_options', $options);
-                                $set('loading', false);
-                            })
-                            ->helperText(fn (callable $get) => (bool) ($get('loading') ?? false) ? 'Loading available ad accounts from Meta...' : ''),
-                        // Loading text is shown below instead of the accounts section
+                            }),
                     ]),
                     View::make(view: 'filament.partials.inline-loading'),
                     Section::make('Select Ad Accounts')->components([
                         TextEntry::make('no_accounts_message')
                             ->hiddenLabel()
                             ->state('No new ad accounts available to import for this Business Manager.')
-                            ->visible(fn (callable $get) => ! (bool) ($get('loading') ?? false) && empty($get('available_ad_account_options') ?? [])),
+                            ->visible(fn (callable $get): bool => blank($get('available_ad_account_options') ?? [])),
                         CheckboxList::make('selected_ad_accounts')
                             ->hiddenLabel()
                             ->options(fn (callable $get) => $get('available_ad_account_options') ?? [])
                             ->columns(1)
                             ->bulkToggleable()
                             ->searchable()
-                            ->disabled(fn (callable $get) => empty($get('available_ad_account_options') ?? []))
-                            ->hidden(fn (callable $get) => ! (bool) ($get('loading') ?? false) && empty($get('available_ad_account_options') ?? [])),
-                    ])
-                        ->visible(fn (callable $get) => ! (bool) ($get('loading') ?? false)),
+                            ->disabled(fn (callable $get): bool => blank($get('available_ad_account_options') ?? []))
+                            ->hidden(fn (callable $get): bool => blank($get('available_ad_account_options') ?? [])),
+                    ]),
                 ]),
         ];
     }

@@ -59,7 +59,7 @@ final class ImportAdAccounts extends Page implements HasForms
                     ->live()
                     // ->searchable()
                     ->disabled(fn (): bool => $this->isLoadingAdAccounts)
-                    ->afterStateUpdated(function () {
+                    ->afterStateUpdated(function (): void {
                         $this->isLoadingAdAccounts = true;
                         $this->loadAdAccounts();
                     }),
@@ -127,7 +127,7 @@ final class ImportAdAccounts extends Page implements HasForms
                         })->toArray();
                     })
                     ->live()
-                    ->afterStateUpdated(function () {
+                    ->afterStateUpdated(function (): void {
                         $this->updateSelectAllState();
                     })
                     ->visible(fn (): bool => $this->availableAdAccounts instanceof Collection && $this->availableAdAccounts->isNotEmpty())
