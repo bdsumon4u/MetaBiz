@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\AdAccountStatus;
+use App\Models\AdAccount;
 use Exception;
 use FacebookAds\Api;
 use FacebookAds\Logger\CurlLogger;
@@ -21,6 +22,34 @@ use Illuminate\Support\Facades\Log;
 
 final readonly class FacebookMarketingService
 {
+    /**
+     * Comprehensive list of all AdAccount fields for consistent usage
+     */
+    private const AD_ACCOUNT_FIELDS = [
+        AdAccountFields::ID,
+        AdAccountFields::NAME,
+        AdAccountFields::ACCOUNT_STATUS,
+        AdAccountFields::BALANCE,
+        AdAccountFields::CURRENCY,
+        AdAccountFields::TIMEZONE_NAME,
+        AdAccountFields::SPEND_CAP,
+        AdAccountFields::BUSINESS,
+        AdAccountFields::CREATED_TIME,
+        AdAccountFields::DISABLE_REASON,
+        AdAccountFields::AMOUNT_SPENT,
+        AdAccountFields::FUNDING_SOURCE_DETAILS,
+    ];
+
+    /**
+     * Fields for spend limit operations
+     */
+    private const SPEND_LIMIT_FIELDS = [
+        AdAccountFields::SPEND_CAP,
+        AdAccountFields::CURRENCY,
+        AdAccountFields::NAME,
+        AdAccountFields::BALANCE,
+    ];
+
     private string $accessToken;
 
     private string $appId;
@@ -37,40 +66,11 @@ final readonly class FacebookMarketingService
     }
 
     /**
-     * Get account details for a specific ad account ID
+     * Get account details for a specific ad account ID (basic data only)
      */
     public function getAdAccountDetails(string $adAccountId): array
     {
-        try {
-            $adAccount = new FacebookAdAccount($adAccountId);
-            $account = $adAccount->getSelf([
-                AdAccountFields::ID,
-                AdAccountFields::NAME,
-                AdAccountFields::ACCOUNT_STATUS,
-                AdAccountFields::BALANCE,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::TIMEZONE_NAME,
-                AdAccountFields::SPEND_CAP,
-                AdAccountFields::BUSINESS,
-                AdAccountFields::CREATED_TIME,
-            ]);
-
-            return [
-                'facebook_ad_account_id' => $account->{AdAccountFields::ID},
-                'name' => $account->{AdAccountFields::NAME},
-                'status' => $this->mapAccountStatus($account->{AdAccountFields::ACCOUNT_STATUS}),
-                'account_type' => 'business', // Default to business type
-                'balance' => $account->{AdAccountFields::BALANCE} ? $account->{AdAccountFields::BALANCE} / 100 : 0, // Convert from cents
-                'currency' => $account->{AdAccountFields::CURRENCY},
-                'timezone' => $account->{AdAccountFields::TIMEZONE_NAME},
-                'spend_limit' => $account->{AdAccountFields::SPEND_CAP} ? $account->{AdAccountFields::SPEND_CAP} / 100 : null,
-                'business_id' => $account->{AdAccountFields::BUSINESS},
-                'created_time' => $account->{AdAccountFields::CREATED_TIME},
-            ];
-        } catch (Exception $e) {
-            Log::error("Failed to get account details for {$adAccountId}: ".$e->getMessage());
-            throw new Exception('Failed to get account details: '.$e->getMessage(), $e->getCode(), $e);
-        }
+        return $this->getAdAccountData($adAccountId, null, false);
     }
 
     /**
@@ -80,17 +80,9 @@ final readonly class FacebookMarketingService
     {
         try {
             $adAccount = new FacebookAdAccount($adAccountId);
-            $account = $adAccount->getSelf([
-                AdAccountFields::BALANCE,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::SPEND_CAP,
-            ]);
+            $account = $adAccount->getSelf(self::SPEND_LIMIT_FIELDS);
 
-            return [
-                'balance' => $account->{AdAccountFields::BALANCE} ? $account->{AdAccountFields::BALANCE} / 100 : 0,
-                'currency' => $account->{AdAccountFields::CURRENCY},
-                'spend_limit' => $account->{AdAccountFields::SPEND_CAP} ? $account->{AdAccountFields::SPEND_CAP} / 100 : null,
-            ];
+            return $this->transformSpendLimitData($account);
         } catch (Exception $e) {
             Log::error("Failed to get account balance for {$adAccountId}: ".$e->getMessage());
             throw new Exception('Failed to get account balance: '.$e->getMessage(), $e->getCode(), $e);
@@ -236,21 +228,16 @@ final readonly class FacebookMarketingService
             ]);
 
             // Verify the update by fetching the account details
-            $updatedAccount = $adAccount->getSelf([
-                AdAccountFields::SPEND_CAP,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::NAME,
-            ]);
-
-            $updatedSpendCap = $updatedAccount->{AdAccountFields::SPEND_CAP};
+            $updatedAccount = $adAccount->getSelf(self::SPEND_LIMIT_FIELDS);
+            $updatedData = $this->transformSpendLimitData($updatedAccount);
 
             return [
                 'success' => true,
                 'message' => 'Spend limit updated successfully',
                 'ad_account_id' => $adAccountId,
-                'ad_account_name' => $updatedAccount->{AdAccountFields::NAME},
-                'spend_limit' => $updatedSpendCap ? $updatedSpendCap / 100 : null,
-                'currency' => $updatedAccount->{AdAccountFields::CURRENCY},
+                'ad_account_name' => $updatedData['ad_account_name'],
+                'spend_limit' => $updatedData['spend_limit'],
+                'currency' => $updatedData['currency'],
                 'updated_at' => now()->toISOString(),
             ];
 
@@ -283,19 +270,16 @@ final readonly class FacebookMarketingService
             ]);
 
             // Verify the update
-            $updatedAccount = $adAccount->getSelf([
-                AdAccountFields::SPEND_CAP,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::NAME,
-            ]);
+            $updatedAccount = $adAccount->getSelf(self::SPEND_LIMIT_FIELDS);
+            $updatedData = $this->transformSpendLimitData($updatedAccount);
 
             return [
                 'success' => true,
                 'message' => 'Spend limit removed successfully (set to unlimited)',
                 'ad_account_id' => $adAccountId,
-                'ad_account_name' => $updatedAccount->{AdAccountFields::NAME},
+                'ad_account_name' => $updatedData['ad_account_name'],
                 'spend_limit' => null, // null indicates unlimited
-                'currency' => $updatedAccount->{AdAccountFields::CURRENCY},
+                'currency' => $updatedData['currency'],
                 'updated_at' => now()->toISOString(),
             ];
 
@@ -321,23 +305,17 @@ final readonly class FacebookMarketingService
     {
         try {
             $adAccount = new FacebookAdAccount($adAccountId);
-            $account = $adAccount->getSelf([
-                AdAccountFields::SPEND_CAP,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::NAME,
-                AdAccountFields::BALANCE,
-            ]);
-
-            $spendCap = $account->{AdAccountFields::SPEND_CAP};
+            $account = $adAccount->getSelf(self::SPEND_LIMIT_FIELDS);
+            $accountData = $this->transformSpendLimitData($account);
 
             return [
                 'success' => true,
                 'ad_account_id' => $adAccountId,
-                'ad_account_name' => $account->{AdAccountFields::NAME},
-                'spend_limit' => $spendCap ? $spendCap / 100 : null,
-                'currency' => $account->{AdAccountFields::CURRENCY},
-                'balance' => $account->{AdAccountFields::BALANCE} ? $account->{AdAccountFields::BALANCE} / 100 : 0,
-                'is_unlimited' => $spendCap === 0 || $spendCap === null,
+                'ad_account_name' => $accountData['ad_account_name'],
+                'spend_limit' => $accountData['spend_limit'],
+                'currency' => $accountData['currency'],
+                'balance' => $accountData['balance'],
+                'is_unlimited' => $accountData['spend_limit'] === null,
                 'fetched_at' => now()->toISOString(),
             ];
 
@@ -399,34 +377,12 @@ final readonly class FacebookMarketingService
             $businessManager = new \FacebookAds\Object\Business($businessManagerId);
 
             // Get all ad accounts owned by this business manager
-            $adAccounts = $businessManager->getOwnedAdAccounts([
-                AdAccountFields::ID,
-                AdAccountFields::NAME,
-                AdAccountFields::ACCOUNT_STATUS,
-                AdAccountFields::BALANCE,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::TIMEZONE_NAME,
-                AdAccountFields::SPEND_CAP,
-                AdAccountFields::CREATED_TIME,
-                AdAccountFields::DISABLE_REASON,
-            ]);
+            $adAccounts = $businessManager->getOwnedAdAccounts(self::AD_ACCOUNT_FIELDS);
 
             $accounts = [];
             foreach ($adAccounts as $adAccount) {
-                $accounts[] = [
-                    'facebook_ad_account_id' => $adAccount->{AdAccountFields::ID},
-                    'name' => $adAccount->{AdAccountFields::NAME},
-                    'status' => $this->mapAccountStatus($adAccount->{AdAccountFields::ACCOUNT_STATUS}),
-                    'account_type' => 'business', // Default to business for owned accounts
-                    'balance' => $adAccount->{AdAccountFields::BALANCE} ? $adAccount->{AdAccountFields::BALANCE} / 100 : 0,
-                    'currency' => $adAccount->{AdAccountFields::CURRENCY},
-                    'timezone' => $adAccount->{AdAccountFields::TIMEZONE_NAME},
-                    'spend_limit' => $adAccount->{AdAccountFields::SPEND_CAP} ? $adAccount->{AdAccountFields::SPEND_CAP} / 100 : null,
-                    'created_time' => $adAccount->{AdAccountFields::CREATED_TIME},
-                    'disable_reason' => $this->mapDisableReason($adAccount->{AdAccountFields::DISABLE_REASON}),
-                    'disable_reason_description' => $this->getDisableReasonDescription($adAccount->{AdAccountFields::DISABLE_REASON}),
-                    'business_manager_id' => $businessManagerId,
-                ];
+                $accountData = $this->transformAdAccountData($adAccount, $businessManagerId);
+                $accounts[] = array_merge($accountData, $this->getSpendingInsights($adAccount->{AdAccountFields::ID}, $this->accessToken));
             }
 
             return [
@@ -480,34 +436,11 @@ final readonly class FacebookMarketingService
 
             // Get all ad accounts accessible to this business manager (owned + shared)
             // Note: getAdAccounts() might not be available, so we'll use getOwnedAdAccounts() for now
-            $adAccounts = $businessManager->getOwnedAdAccounts([
-                AdAccountFields::ID,
-                AdAccountFields::NAME,
-                AdAccountFields::ACCOUNT_STATUS,
-                AdAccountFields::BALANCE,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::TIMEZONE_NAME,
-                AdAccountFields::SPEND_CAP,
-                AdAccountFields::CREATED_TIME,
-                AdAccountFields::DISABLE_REASON,
-            ]);
+            $adAccounts = $businessManager->getOwnedAdAccounts(self::AD_ACCOUNT_FIELDS);
 
             $accounts = [];
             foreach ($adAccounts as $adAccount) {
-                $accounts[] = [
-                    'facebook_ad_account_id' => $adAccount->{AdAccountFields::ID},
-                    'name' => $adAccount->{AdAccountFields::NAME},
-                    'status' => $this->mapAccountStatus($adAccount->{AdAccountFields::ACCOUNT_STATUS}),
-                    'account_type' => 'business', // Default to business for owned accounts
-                    'balance' => $adAccount->{AdAccountFields::BALANCE} ? $adAccount->{AdAccountFields::BALANCE} / 100 : 0,
-                    'currency' => $adAccount->{AdAccountFields::CURRENCY},
-                    'timezone' => $adAccount->{AdAccountFields::TIMEZONE_NAME},
-                    'spend_limit' => $adAccount->{AdAccountFields::SPEND_CAP} ? $adAccount->{AdAccountFields::SPEND_CAP} / 100 : null,
-                    'created_time' => $adAccount->{AdAccountFields::CREATED_TIME},
-                    'disable_reason' => $this->mapDisableReason($adAccount->{AdAccountFields::DISABLE_REASON}),
-                    'disable_reason_description' => $this->getDisableReasonDescription($adAccount->{AdAccountFields::DISABLE_REASON}),
-                    'business_manager_id' => $businessManagerId,
-                ];
+                $accounts[] = $this->transformAdAccountData($adAccount, $businessManagerId);
             }
 
             return [
@@ -626,7 +559,7 @@ final readonly class FacebookMarketingService
             foreach ($result['ad_accounts'] as $adAccountData) {
                 try {
                     // Check if account already exists in local database
-                    $existingAccount = \App\Models\AdAccount::query()->where('facebook_ad_account_id', $adAccountData['facebook_ad_account_id'])->first();
+                    $existingAccount = AdAccount::query()->where('facebook_ad_account_id', $adAccountData['facebook_ad_account_id'])->first();
 
                     if ($existingAccount) {
                         // Update existing account with latest data
@@ -645,7 +578,7 @@ final readonly class FacebookMarketingService
                         $syncedAccounts[] = $adAccountData['facebook_ad_account_id'];
                     } else {
                         // Create new account
-                        $newAccount = \App\Models\AdAccount::query()->create([
+                        $newAccount = AdAccount::query()->create([
                             'business_manager_id' => $businessManagerLocalId,
                             'name' => $adAccountData['name'],
                             'facebook_ad_account_id' => $adAccountData['facebook_ad_account_id'],
@@ -712,37 +645,56 @@ final readonly class FacebookMarketingService
 
             $business = new \FacebookAds\Object\Business($businessManagerId);
 
-            $adAccounts = $business->getOwnedAdAccounts([
-                AdAccountFields::ID,
-                AdAccountFields::NAME,
-                AdAccountFields::ACCOUNT_STATUS,
-                AdAccountFields::BALANCE,
-                AdAccountFields::CURRENCY,
-                AdAccountFields::TIMEZONE_NAME,
-                AdAccountFields::SPEND_CAP,
-                AdAccountFields::CREATED_TIME,
-            ]);
+            $adAccounts = $business->getOwnedAdAccounts(self::AD_ACCOUNT_FIELDS);
 
             $accounts = collect();
 
             foreach ($adAccounts as $account) {
-                $accounts->push([
-                    'facebook_ad_account_id' => $account->{AdAccountFields::ID},
-                    'name' => $account->{AdAccountFields::NAME},
-                    'status' => $this->mapAccountStatus($account->{AdAccountFields::ACCOUNT_STATUS}),
-                    'balance' => $account->{AdAccountFields::BALANCE} ? $account->{AdAccountFields::BALANCE} / 100 : 0,
-                    'currency' => $account->{AdAccountFields::CURRENCY},
-                    'timezone' => $account->{AdAccountFields::TIMEZONE_NAME},
-                    'spend_limit' => $account->{AdAccountFields::SPEND_CAP} ? $account->{AdAccountFields::SPEND_CAP} / 100 : null,
-                    'created_time' => $account->{AdAccountFields::CREATED_TIME},
-                    'act_id' => str_replace('act_', '', $account->{AdAccountFields::ID}),
-                ]);
+                $accounts->push($this->transformAdAccountData($account));
             }
 
             return $accounts;
         } catch (Exception $e) {
             Log::error("Failed to get ad accounts for business manager {$businessManagerId}: ".$e->getMessage());
             throw new Exception('Failed to get ad accounts: '.$e->getMessage(), $e->getCode(), $e);
+        }
+    }
+
+    /**
+     * Get comprehensive ad account data including budgets, spending, and performance metrics
+     */
+    public function getComprehensiveAdAccountData(string $adAccountId, ?string $accessToken = null): array
+    {
+        return $this->getAdAccountData($adAccountId, $accessToken, true);
+    }
+
+    /**
+     * Unified method to fetch ad account data.
+     * When includeInsights=true, merges spending and performance insights.
+     */
+    public function getAdAccountData(string $adAccountId, ?string $accessToken = null, bool $includeInsights = false): array
+    {
+        try {
+            $token = $accessToken ?? $this->accessToken;
+
+            Api::init($this->appId, $this->appSecret, $token);
+
+            $adAccount = new FacebookAdAccount($adAccountId);
+            $accountData = $adAccount->getSelf(self::AD_ACCOUNT_FIELDS);
+
+            $basicData = $this->transformAdAccountData($accountData);
+
+            if (! $includeInsights) {
+                return $basicData;
+            }
+
+            $spendingData = $this->getSpendingInsights($adAccountId, $token);
+            $performanceData = $this->getPerformanceMetrics($adAccountId, $token);
+
+            return array_merge($basicData, $spendingData, $performanceData);
+        } catch (Exception $e) {
+            Log::error("Failed to get ad account data for {$adAccountId}: ".$e->getMessage());
+            throw new Exception('Failed to get ad account data: '.$e->getMessage(), $e->getCode(), $e);
         }
     }
 
@@ -980,6 +932,194 @@ final readonly class FacebookMarketingService
                 'tested_at' => now()->toISOString(),
             ];
         }
+    }
+
+    /**
+     * Transform Facebook AdAccount data to standardized format
+     */
+    private function transformAdAccountData(object $accountData, ?string $businessManagerId = null): array
+    {
+        return [
+            'facebook_ad_account_id' => $accountData->{AdAccountFields::ID},
+            'name' => $accountData->{AdAccountFields::NAME},
+            'status' => $this->mapAccountStatus($accountData->{AdAccountFields::ACCOUNT_STATUS}),
+            'account_type' => 'business', // Default to business type
+            'balance' => $accountData->{AdAccountFields::BALANCE} ? (int) ($accountData->{AdAccountFields::BALANCE} / 100 * 100) : 0,
+            'currency' => $accountData->{AdAccountFields::CURRENCY},
+            'timezone' => $accountData->{AdAccountFields::TIMEZONE_NAME},
+            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) ($accountData->{AdAccountFields::SPEND_CAP} / 100 * 100) : null,
+            'business_id' => $accountData->{AdAccountFields::BUSINESS},
+            'created_time' => $accountData->{AdAccountFields::CREATED_TIME},
+            'disable_reason' => $this->mapDisableReason($accountData->{AdAccountFields::DISABLE_REASON}),
+            'disable_reason_description' => $this->getDisableReasonDescription($accountData->{AdAccountFields::DISABLE_REASON}),
+            'amount_spent' => $accountData->{AdAccountFields::AMOUNT_SPENT} ? (int) ($accountData->{AdAccountFields::AMOUNT_SPENT} / 100 * 100) : null,
+            'act_id' => str_replace('act_', '', $accountData->{AdAccountFields::ID}),
+            'funding_source_details' => $accountData->{AdAccountFields::FUNDING_SOURCE_DETAILS},
+            'business_manager_id' => $businessManagerId,
+            'last_sync_at' => now(),
+        ];
+    }
+
+    /**
+     * Transform Facebook AdAccount data for spend limit operations
+     */
+    private function transformSpendLimitData(object $accountData): array
+    {
+        return [
+            'ad_account_id' => $accountData->{AdAccountFields::ID},
+            'ad_account_name' => $accountData->{AdAccountFields::NAME},
+            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) ($accountData->{AdAccountFields::SPEND_CAP} / 100 * 100) : null,
+            'currency' => $accountData->{AdAccountFields::CURRENCY},
+            'balance' => $accountData->{AdAccountFields::BALANCE} ? (int) ($accountData->{AdAccountFields::BALANCE} / 100 * 100) : 0,
+        ];
+    }
+
+    /**
+     * Get spending insights for an ad account
+     */
+    private function getSpendingInsights(string $adAccountId, string $accessToken): array
+    {
+        try {
+            $adAccount = new FacebookAdAccount($adAccountId);
+
+            // Get today's spending
+            $todayInsights = $adAccount->getInsights([
+                'spend',
+            ], [
+                'time_range' => [
+                    'since' => now()->startOfDay()->format('Y-m-d'),
+                    'until' => now()->endOfDay()->format('Y-m-d'),
+                ],
+            ]);
+
+            // Get yesterday's spending
+            $yesterdayInsights = $adAccount->getInsights([
+                'spend',
+            ], [
+                'time_range' => [
+                    'since' => now()->subDay()->startOfDay()->format('Y-m-d'),
+                    'until' => now()->subDay()->endOfDay()->format('Y-m-d'),
+                ],
+            ]);
+
+            // Get this month's spending
+            $thisMonthInsights = $adAccount->getInsights([
+                'spend',
+            ], [
+                'time_range' => [
+                    'since' => now()->startOfMonth()->format('Y-m-d'),
+                    'until' => now()->endOfMonth()->format('Y-m-d'),
+                ],
+            ]);
+
+            // Get last month's spending
+            $lastMonthInsights = $adAccount->getInsights([
+                'spend',
+            ], [
+                'time_range' => [
+                    'since' => now()->subMonth()->startOfMonth()->format('Y-m-d'),
+                    'until' => now()->subMonth()->endOfMonth()->format('Y-m-d'),
+                ],
+            ]);
+
+            return [
+                'spent_today' => $this->extractSpendFromInsights($todayInsights),
+                'spent_yesterday' => $this->extractSpendFromInsights($yesterdayInsights),
+                'spent_this_month' => $this->extractSpendFromInsights($thisMonthInsights),
+                'spent_last_month' => $this->extractSpendFromInsights($lastMonthInsights),
+            ];
+        } catch (Exception $e) {
+            Log::warning("Failed to get spending insights for {$adAccountId}: ".$e->getMessage());
+
+            return [
+                'spent_today' => 0,
+                'spent_yesterday' => 0,
+                'spent_this_month' => 0,
+                'spent_last_month' => 0,
+            ];
+        }
+    }
+
+    /**
+     * Get performance metrics for an ad account
+     */
+    private function getPerformanceMetrics(string $adAccountId, string $accessToken): array
+    {
+        try {
+            $adAccount = new FacebookAdAccount($adAccountId);
+
+            // Get today's performance metrics
+            $todayInsights = $adAccount->getInsights([
+                'impressions',
+                'clicks',
+                'conversions',
+                'ctr',
+                'cpc',
+            ], [
+                'time_range' => [
+                    'since' => now()->startOfDay()->format('Y-m-d'),
+                    'until' => now()->endOfDay()->format('Y-m-d'),
+                ],
+            ]);
+
+            $metrics = $this->extractMetricsFromInsights($todayInsights);
+
+            return [
+                'impressions_today' => $metrics['impressions'] ?? 0,
+                'clicks_today' => $metrics['clicks'] ?? 0,
+                'conversions_today' => $metrics['conversions'] ?? 0,
+                'ctr_today' => $metrics['ctr'] ?? 0.0,
+                'cpc_today' => $metrics['cpc'] ?? 0.0,
+            ];
+        } catch (Exception $e) {
+            Log::warning("Failed to get performance metrics for {$adAccountId}: ".$e->getMessage());
+
+            return [
+                'impressions_today' => 0,
+                'clicks_today' => 0,
+                'conversions_today' => 0,
+                'ctr_today' => 0.0,
+                'cpc_today' => 0.0,
+            ];
+        }
+    }
+
+    /**
+     * Extract spend amount from insights data
+     */
+    private function extractSpendFromInsights(iterable $insights): int
+    {
+        $totalSpend = 0;
+        foreach ($insights as $insight) {
+            $spend = $insight->{'spend'} ?? 0;
+            $totalSpend += (int) ($spend * 100); // Convert to cents
+        }
+
+        return $totalSpend;
+    }
+
+    /**
+     * Extract metrics from insights data
+     */
+    private function extractMetricsFromInsights(iterable $insights): array
+    {
+        $metrics = [
+            'impressions' => 0,
+            'clicks' => 0,
+            'conversions' => 0,
+            'ctr' => 0.0,
+            'cpc' => 0.0,
+        ];
+
+        foreach ($insights as $insight) {
+            $metrics['impressions'] += $insight->{'impressions'} ?? 0;
+            $metrics['clicks'] += $insight->{'clicks'} ?? 0;
+            $metrics['conversions'] += $insight->{'conversions'} ?? 0;
+            $metrics['ctr'] = $insight->{'ctr'} ?? 0.0;
+            $metrics['cpc'] = $insight->{'cpc'} ?? 0.0;
+        }
+
+        return $metrics;
     }
 
     /**

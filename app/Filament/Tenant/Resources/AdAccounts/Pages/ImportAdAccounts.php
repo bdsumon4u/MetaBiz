@@ -29,6 +29,10 @@ final class ImportAdAccounts extends Page implements HasForms
 
     public ?Collection $availableAdAccounts = null;
 
+    public bool $isLoadingAdAccounts = false;
+
+    public bool $selectAll = false;
+
     protected static string $resource = AdAccountResource::class;
 
     protected static ?string $title = 'Import Ad Accounts';
@@ -53,10 +57,19 @@ final class ImportAdAccounts extends Page implements HasForms
                     )
                     ->required()
                     ->live()
-                    ->afterStateUpdated(fn () => $this->loadAdAccounts()),
+                    // ->searchable()
+                    ->disabled(fn (): bool => $this->isLoadingAdAccounts)
+                    ->afterStateUpdated(function () {
+                        $this->isLoadingAdAccounts = true;
+                        $this->loadAdAccounts();
+                    }),
 
-                Section::make('Available Ad Accounts')
+                Section::make('Loading Status')
                     ->description(function (): string {
+                        if ($this->isLoadingAdAccounts) {
+                            return 'Loading available ad accounts from Facebook...';
+                        }
+
                         if (! $this->availableAdAccounts instanceof Collection) {
                             return 'Select a business manager above to view available ad accounts.';
                         }
@@ -65,16 +78,20 @@ final class ImportAdAccounts extends Page implements HasForms
                             return 'No new ad accounts found. All ad accounts from this business manager have already been imported.';
                         }
 
-                        $accounts = $this->availableAdAccounts->map(function (array $account): string {
-                            $status = $account['status']->getLabel();
+                        return "Found {$this->availableAdAccounts->count()} available ad account(s) ready for import.";
+                    }),
 
-                            return "• {$account['name']} ({$account['act_id']}) - ".number_format($account['balance'], 2)." {$account['currency']} - Status: {$status}";
-                        })->implode("\n");
-
-                        return "Found {$this->availableAdAccounts->count()} available ad account(s):\n\n{$accounts}";
+                \Filament\Forms\Components\Checkbox::make('select_all')
+                    ->label('Select All Ad Accounts')
+                    ->live()
+                    ->afterStateUpdated(function (bool $state): void {
+                        if ($state) {
+                            $this->selectAllAdAccounts();
+                        } else {
+                            $this->deselectAllAdAccounts();
+                        }
                     })
-                    ->schema([])
-                    ->visible(fn (): bool => $this->availableAdAccounts instanceof Collection),
+                    ->visible(fn (): bool => $this->availableAdAccounts instanceof Collection && $this->availableAdAccounts->isNotEmpty() && ! $this->isLoadingAdAccounts),
 
                 CheckboxList::make('selected_ad_accounts')
                     ->label('Select Ad Accounts to Import')
@@ -85,11 +102,12 @@ final class ImportAdAccounts extends Page implements HasForms
 
                         return $this->availableAdAccounts->mapWithKeys(fn (array $account) => [
                             $account['act_id'] => sprintf(
-                                '%s (%s) - %s %s',
+                                '%s (%s) - %s %s - %s',
                                 $account['name'],
                                 $account['act_id'],
                                 number_format($account['balance'], 2),
-                                $account['currency']
+                                $account['currency'],
+                                $account['status']->getLabel()
                             ),
                         ])->toArray();
                     })
@@ -101,13 +119,21 @@ final class ImportAdAccounts extends Page implements HasForms
                         return $this->availableAdAccounts->mapWithKeys(function (array $account) {
                             $status = $account['status']->getLabel();
                             $timezone = $account['timezone'] ?? 'N/A';
+                            $balance = number_format($account['balance'], 2);
 
                             return [
-                                $account['act_id'] => "Status: {$status} | Timezone: {$timezone}",
+                                $account['act_id'] => "Status: {$status} | Balance: {$balance} {$account['currency']} | Timezone: {$timezone}",
                             ];
                         })->toArray();
                     })
+                    ->live()
+                    ->afterStateUpdated(function () {
+                        $this->updateSelectAllState();
+                    })
                     ->visible(fn (): bool => $this->availableAdAccounts instanceof Collection && $this->availableAdAccounts->isNotEmpty())
+                    ->disabled(fn (): bool => $this->isLoadingAdAccounts)
+                    ->searchable()
+                    ->searchPrompt('Search ad accounts...')
                     ->required()
                     ->columns(1),
             ])
@@ -118,6 +144,7 @@ final class ImportAdAccounts extends Page implements HasForms
     {
         if (blank($this->data['business_manager_id'])) {
             $this->availableAdAccounts = null;
+            $this->isLoadingAdAccounts = false;
 
             return;
         }
@@ -154,7 +181,40 @@ final class ImportAdAccounts extends Page implements HasForms
                 ->send();
 
             $this->availableAdAccounts = collect();
+        } finally {
+            $this->isLoadingAdAccounts = false;
+            $this->selectAll = false;
         }
+    }
+
+    public function selectAllAdAccounts(): void
+    {
+        if (! $this->availableAdAccounts instanceof Collection) {
+            return;
+        }
+
+        $this->data['selected_ad_accounts'] = $this->availableAdAccounts->pluck('act_id')->toArray();
+        $this->selectAll = true;
+    }
+
+    public function deselectAllAdAccounts(): void
+    {
+        $this->data['selected_ad_accounts'] = [];
+        $this->selectAll = false;
+    }
+
+    public function updateSelectAllState(): void
+    {
+        if (! $this->availableAdAccounts instanceof Collection) {
+            $this->selectAll = false;
+
+            return;
+        }
+
+        $selectedCount = count($this->data['selected_ad_accounts'] ?? []);
+        $totalCount = $this->availableAdAccounts->count();
+
+        $this->selectAll = $selectedCount === $totalCount && $totalCount > 0;
     }
 
     public function getHeaderActions(): array
@@ -165,6 +225,7 @@ final class ImportAdAccounts extends Page implements HasForms
                 ->color('success')
                 ->icon('heroicon-o-cloud-arrow-down')
                 ->visible(fn (): bool => $this->availableAdAccounts instanceof Collection && $this->availableAdAccounts->isNotEmpty())
+                ->disabled(fn (): bool => $this->isLoadingAdAccounts)
                 ->action(function (): void {
                     $this->importSelectedAdAccounts();
                 })
@@ -191,20 +252,51 @@ final class ImportAdAccounts extends Page implements HasForms
             $businessManager = BusinessManager::query()->findOrFail($this->data['business_manager_id']);
             $selectedActIds = $this->data['selected_ad_accounts'];
             $importedCount = 0;
+            $facebookService = new FacebookMarketingService();
 
             foreach ($selectedActIds as $actId) {
                 $accountData = $this->availableAdAccounts->firstWhere('act_id', $actId);
 
                 if ($accountData) {
+                    // Get comprehensive data for each selected account
+                    $comprehensiveData = $facebookService->getComprehensiveAdAccountData(
+                        $accountData['facebook_ad_account_id'],
+                        $businessManager->access_token
+                    );
+
                     AdAccount::query()->create([
                         'tenant_id' => Filament::getTenant()?->getKey(),
                         'business_manager_id' => $businessManager->id,
-                        'name' => $accountData['name'],
-                        'act_id' => $accountData['act_id'],
-                        'status' => $accountData['status'],
-                        'currency' => $accountData['currency'],
-                        'balance' => (int) ($accountData['balance'] * 100), // Convert to cents
+                        'name' => $comprehensiveData['name'],
+                        'act_id' => $comprehensiveData['act_id'],
+                        'status' => $comprehensiveData['status'],
+                        'currency' => $comprehensiveData['currency'],
+                        'balance' => $comprehensiveData['balance'],
+                        'daily_budget' => $comprehensiveData['daily_budget'],
+                        'lifetime_budget' => $comprehensiveData['lifetime_budget'],
+                        'spent_today' => $comprehensiveData['spent_today'],
+                        'spent_yesterday' => $comprehensiveData['spent_yesterday'],
+                        'spent_this_month' => $comprehensiveData['spent_this_month'],
+                        'spent_last_month' => $comprehensiveData['spent_last_month'],
+                        'payment_method' => $comprehensiveData['payment_method'],
+                        'card_last_four' => $comprehensiveData['card_last_four'],
+                        'card_brand' => $comprehensiveData['card_brand'],
+                        'card_expiry' => $comprehensiveData['card_expiry'],
+                        'billing_address_country' => $comprehensiveData['billing_address_country'],
+                        'spend_cap' => $comprehensiveData['spend_cap'],
+                        'daily_spend_limit' => $comprehensiveData['daily_spend_limit'],
+                        'lifetime_spend_limit' => $comprehensiveData['lifetime_spend_limit'],
+                        'impressions_today' => $comprehensiveData['impressions_today'],
+                        'clicks_today' => $comprehensiveData['clicks_today'],
+                        'conversions_today' => $comprehensiveData['conversions_today'],
+                        'ctr_today' => $comprehensiveData['ctr_today'],
+                        'cpc_today' => $comprehensiveData['cpc_today'],
+                        'timezone' => $comprehensiveData['timezone'],
+                        'account_type' => $comprehensiveData['account_type'],
+                        'description' => $comprehensiveData['description'],
+                        'disable_reason' => $comprehensiveData['disable_reason'],
                         'synced_at' => now(),
+                        'last_sync_at' => $comprehensiveData['last_sync_at'],
                     ]);
 
                     $importedCount++;
@@ -213,7 +305,7 @@ final class ImportAdAccounts extends Page implements HasForms
 
             Notification::make()
                 ->title('Ad accounts imported successfully')
-                ->body("Successfully imported {$importedCount} ad account(s).")
+                ->body("Successfully imported {$importedCount} ad account(s) with comprehensive data including budgets, spending, and performance metrics.")
                 ->success()
                 ->send();
 

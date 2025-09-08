@@ -53,7 +53,7 @@ final class AdAccountResource extends Resource
     {
         return [
             'index' => ListAdAccounts::route('/'),
-            'create' => CreateAdAccount::route('/create'),
+            // 'create' => CreateAdAccount::route('/create'),
             'import' => ImportAdAccounts::route('/import'),
             'view' => ViewAdAccount::route('/{record}'),
             'edit' => EditAdAccount::route('/{record}/edit'),
