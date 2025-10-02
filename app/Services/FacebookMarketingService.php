@@ -219,12 +219,9 @@ final readonly class FacebookMarketingService
         try {
             $adAccount = new FacebookAdAccount($adAccountId);
 
-            // Convert to cents (Facebook API expects amounts in cents)
-            $spendLimitCents = (int) ($spendLimit * 100);
-
-            // Update the spend cap
-            $adAccount->updateSelf([
-                AdAccountFields::SPEND_CAP => $spendLimitCents,
+            // Use a direct Graph API call to avoid any SDK field mapping quirks
+            Api::instance()->call('/'.$adAccountId, 'POST', [
+                AdAccountFields::SPEND_CAP => (int) $spendLimit,
             ]);
 
             // Verify the update by fetching the account details
@@ -265,7 +262,7 @@ final readonly class FacebookMarketingService
             $adAccount = new FacebookAdAccount($adAccountId);
 
             // Set spend cap to 0 to remove the limit (Facebook treats 0 as unlimited)
-            $adAccount->updateSelf([
+            Api::instance()->call('/'.$adAccountId, 'POST', [
                 AdAccountFields::SPEND_CAP => 0,
             ]);
 
@@ -947,7 +944,7 @@ final readonly class FacebookMarketingService
             'balance' => $accountData->{AdAccountFields::BALANCE} ? (int) ($accountData->{AdAccountFields::BALANCE} / 100 * 100) : 0,
             'currency' => $accountData->{AdAccountFields::CURRENCY},
             'timezone' => $accountData->{AdAccountFields::TIMEZONE_NAME},
-            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) ($accountData->{AdAccountFields::SPEND_CAP} / 100 * 100) : null,
+            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) $accountData->{AdAccountFields::SPEND_CAP} : null,
             'business_id' => $accountData->{AdAccountFields::BUSINESS},
             'created_time' => $accountData->{AdAccountFields::CREATED_TIME},
             'disable_reason' => $this->mapDisableReason($accountData->{AdAccountFields::DISABLE_REASON}),
@@ -968,7 +965,7 @@ final readonly class FacebookMarketingService
         return [
             'ad_account_id' => $accountData->{AdAccountFields::ID},
             'ad_account_name' => $accountData->{AdAccountFields::NAME},
-            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) ($accountData->{AdAccountFields::SPEND_CAP} / 100 * 100) : null,
+            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) $accountData->{AdAccountFields::SPEND_CAP} : null,
             'currency' => $accountData->{AdAccountFields::CURRENCY},
             'balance' => $accountData->{AdAccountFields::BALANCE} ? (int) ($accountData->{AdAccountFields::BALANCE} / 100 * 100) : 0,
         ];
