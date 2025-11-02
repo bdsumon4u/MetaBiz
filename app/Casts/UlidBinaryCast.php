@@ -21,7 +21,7 @@ final class UlidBinaryCast implements CastsAttributes
             return null;
         }
 
-        return Ulid::fromBinary($value);
+        return mb_strtolower((string) Ulid::fromBinary($value));
     }
 
     /**
@@ -35,8 +35,10 @@ final class UlidBinaryCast implements CastsAttributes
             return null;
         }
 
-        $ulid = $value instanceof Ulid ? $value : Ulid::fromString((string) $value);
+        if (! $value instanceof Ulid) {
+            $value = Ulid::fromString((string) $value);
+        }
 
-        return $ulid->toBinary();
+        return $value->toBinary();
     }
 }

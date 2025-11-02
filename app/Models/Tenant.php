@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\UlidBinaryCast;
 use App\Exceptions\TenantNotFoundException;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\HasAvatar;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\Uid\Ulid;
 
 final class Tenant extends Model implements HasAvatar
 {
@@ -27,11 +29,16 @@ final class Tenant extends Model implements HasAvatar
 
     public function resolveRouteBinding($value, $field = null) // @pest-ignore-type
     {
-        if ($value === domain() && $field === 'domain') {
-            return Filament::getUserDefaultTenant(Filament::auth()->user());
+        if ($field === 'domain') {
+            if ($value === domain()) {
+                return Filament::getUserDefaultTenant(Filament::auth()->user());
+            }
+            $value = str($value)->beforeLast(subdomain())->toString();
         }
 
-        $value = str($value)->beforeLast(subdomain())->toString();
+        if ($field === 'ulid' && Str::isUlid($value)) {
+            $value = Ulid::fromString($value)->toBinary();
+        }
 
         $record = parent::resolveRouteBinding($value, $field);
 
@@ -125,6 +132,7 @@ final class Tenant extends Model implements HasAvatar
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
             'social' => 'array',
+            'ulid' => UlidBinaryCast::class,
         ];
     }
 
