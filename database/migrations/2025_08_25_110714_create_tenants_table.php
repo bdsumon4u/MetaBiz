@@ -15,7 +15,7 @@ return new class extends Migration
     {
         Schema::create('tenants', function (Blueprint $table): void {
             $table->id()->startingValue(1001);
-            $table->string('slug')->unique();
+            $table->ulid()->unique();
             $table->string('domain')->unique();
             $table->string('name')->index();
             $table->string('email')->unique();

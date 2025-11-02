@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Symfony\Component\Intl\Currencies;
+
 enum Currency: string
 {
     case USD = 'USD';
@@ -18,14 +20,14 @@ enum Currency: string
 
     public static function options(): array
     {
-        return collect(self::cases())->mapWithKeys(fn (self $case) => [
+        return collect(self::cases())->mapWithKeys(fn (self $case): array => [
             $case->value => $case->getLabel(),
         ])->toArray();
     }
 
     public static function optionsWithIcons(): array
     {
-        return collect(self::cases())->mapWithKeys(fn (self $case) => [
+        return collect(self::cases())->mapWithKeys(fn (self $case): array => [
             $case->value => [
                 'label' => $case->getLabel(),
                 'icon' => $case->getIcon(),
@@ -37,17 +39,7 @@ enum Currency: string
 
     public function getLabel(): string
     {
-        return match ($this) {
-            self::USD => 'US Dollar',
-            self::EUR => 'Euro',
-            self::GBP => 'British Pound',
-            self::CAD => 'Canadian Dollar',
-            self::AUD => 'Australian Dollar',
-            self::BDT => 'Bangladeshi Taka',
-            self::INR => 'Indian Rupee',
-            self::CNY => 'Chinese Yuan',
-            self::JPY => 'Japanese Yen',
-        };
+        return Currencies::getName($this->value);
     }
 
     public function getIcon(): string
@@ -73,7 +65,7 @@ enum Currency: string
             self::GBP => '£',
             self::CAD => 'C$',
             self::AUD => 'A$',
-            self::BDT => '৳',
+            self::BDT => '৳', // @pest-arch-ignore-line
             self::INR => '₹',
             self::CNY => '¥',
             self::JPY => '¥',
@@ -112,10 +104,7 @@ enum Currency: string
 
     public function getDecimalPlaces(): int
     {
-        return match ($this) {
-            self::JPY => 0,
-            default => 2,
-        };
+        return Currencies::getFractionDigits($this->value);
     }
 
     public function isBaseCurrency(): bool

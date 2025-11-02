@@ -836,7 +836,7 @@ final readonly class FacebookMarketingService
                 ->values();
 
             // Mark ownership status
-            $businessesWithPermissions = $allBusinesses->map(function (array $business) use ($ownedBusinesses) {
+            $businessesWithPermissions = $allBusinesses->map(function (array $business) use ($ownedBusinesses): array {
                 $isOwned = $ownedBusinesses->contains('bm_id', $business['bm_id']);
 
                 return array_merge($business, [

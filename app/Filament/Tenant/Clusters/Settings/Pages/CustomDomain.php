@@ -6,7 +6,6 @@ namespace App\Filament\Tenant\Clusters\Settings\Pages;
 
 use App\Filament\Tenant\Clusters\Settings\SettingsCluster;
 use Filament\Pages\Page;
-use Illuminate\Contracts\Support\Htmlable;
 
 final class CustomDomain extends Page
 {
@@ -25,8 +24,7 @@ final class CustomDomain extends Page
         return 'Domain';
     }
 
-    // @phpstan-ignore-next-line
-    public function getTitle(): string|Htmlable
+    public function getTitle(): string
     {
         return self::getLabel();
     }

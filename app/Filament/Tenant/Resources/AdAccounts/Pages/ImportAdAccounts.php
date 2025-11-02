@@ -100,7 +100,7 @@ final class ImportAdAccounts extends Page implements HasForms
                             return [];
                         }
 
-                        return $this->availableAdAccounts->mapWithKeys(fn (array $account) => [
+                        return $this->availableAdAccounts->mapWithKeys(fn (array $account): array => [
                             $account['act_id'] => sprintf(
                                 '%s (%s) - %s %s - %s',
                                 $account['name'],
@@ -116,7 +116,7 @@ final class ImportAdAccounts extends Page implements HasForms
                             return [];
                         }
 
-                        return $this->availableAdAccounts->mapWithKeys(function (array $account) {
+                        return $this->availableAdAccounts->mapWithKeys(function (array $account): array {
                             $status = $account['status']->getLabel();
                             $timezone = $account['timezone'] ?? 'N/A';
                             $balance = number_format($account['balance'], 2);

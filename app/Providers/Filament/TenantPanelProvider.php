@@ -57,7 +57,7 @@ final class TenantPanelProvider extends PanelProvider
                     ->id('tenant')
                     ->path('tenant')
                     ->domain(domain())
-                    ->tenant(Tenant::class, 'slug')
+                    ->tenant(Tenant::class, 'ulid')
             ),
         );
     }

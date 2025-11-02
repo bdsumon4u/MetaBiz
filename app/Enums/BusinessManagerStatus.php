@@ -16,14 +16,14 @@ enum BusinessManagerStatus: string
 
     public static function options(): array
     {
-        return collect(self::cases())->mapWithKeys(fn (self $case) => [
+        return collect(self::cases())->mapWithKeys(fn (self $case): array => [
             $case->value => $case->getLabel(),
         ])->toArray();
     }
 
     public static function optionsWithIcons(): array
     {
-        return collect(self::cases())->mapWithKeys(fn (self $case) => [
+        return collect(self::cases())->mapWithKeys(fn (self $case): array => [
             $case->value => [
                 'label' => $case->getLabel(),
                 'icon' => $case->getIcon(),

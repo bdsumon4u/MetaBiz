@@ -15,11 +15,14 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "bezhansalleh/filament-shield": "^4.0",
         "facebook/php-business-sdk": "^23.0",
         "filament/filament": "^4.0",
         "laravel/framework": "^12.0",
+        "laravel/pulse": "^1.4",
         "laravel/tinker": "^2.10.1",
         "nunomaduro/essentials": "^0.1.0",
+        "symfony/intl": "^7.3",
         "ysfkaya/filament-phone-input": "^4.0"
     },
     "require-dev": {
@@ -27,7 +30,7 @@
         "driftingly/rector-laravel": "^2.0",
         "fakerphp/faker": "^1.23",
         "larastan/larastan": "^3.6",
-        "laravel/boost": "^1.0",
+        "laravel/boost": "^1.5",
         "laravel/pail": "^1.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",
@@ -94,15 +97,12 @@
         "test:coverage": "pest --coverage",
         "test:browser": "pest --group=browser",
         "test:all": [
-            "@lint:test",
-            "@analyse:test",
-            "@test:type",
-            "@test:unit",
+            "@test:quick",
             "@test:browser"
         ],
         "test:quick": [
             "@lint:test",
-            "@analyse",
+            "@analyse:test",
             "@test:type",
             "@test:unit"
         ],
