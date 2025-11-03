@@ -44,7 +44,7 @@ final class TenantPanelProvider extends PanelProvider
                     ->path('admin')
                     ->tenant(Tenant::class, 'domain')
                     ->tenantDomain('{tenant:domain}')
-                    ->tenantMenu(false)
+                    // ->tenantMenu(false)
                     ->middleware([
                         BlockRootDomainAccess::class,
                     ]),

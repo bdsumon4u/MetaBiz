@@ -27,12 +27,9 @@ final class Tenant extends Model implements HasAvatar
         'logo', 'favicon', 'social',
     ];
 
-    public function resolveRouteBinding($value, $field = null) // @pest-ignore-type
+    public function resolveRouteBinding(mixed $value, mixed $field = null): Model
     {
         if ($field === 'domain') {
-            if ($value === domain()) {
-                return Filament::getUserDefaultTenant(Filament::auth()->user());
-            }
             $value = str($value)->beforeLast(subdomain())->toString();
         }
 
@@ -53,14 +50,6 @@ final class Tenant extends Model implements HasAvatar
             get: function (?string $value): string {
                 if ($value === null || $value === '' || $value === '0') {
                     return '';
-                }
-
-                if (request()->getHost() === domain()) {
-                    if (request()->is(Filament::getDefaultPanel()->getPath())) {
-                        return domain();
-                    }
-
-                    return subdomain($value);
                 }
 
                 if (Str::endsWith(request()->getHost(), subdomain())) {
