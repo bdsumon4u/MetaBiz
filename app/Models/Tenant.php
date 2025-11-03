@@ -52,10 +52,6 @@ final class Tenant extends Model implements HasAvatar
                     return '';
                 }
 
-                if (Str::endsWith(request()->getHost(), subdomain())) {
-                    return subdomain($value);
-                }
-
                 return is_tld($value) ? $value : subdomain($value);
             },
         );

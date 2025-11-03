@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Filament\Termin\Pages\Auth\LoginPage;
+use App\Http\Middleware\SetSessionDomain;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Auth\MultiFactor\Email\EmailAuthentication;
 use Filament\FontProviders\GoogleFontProvider;
@@ -32,6 +33,7 @@ final class TerminPanelProvider extends PanelProvider
         return $panel
             ->id('termin')
             ->path('termin')
+            ->domain(domain())
             ->login(LoginPage::class)
             ->passwordReset()
             ->emailVerification()
@@ -60,6 +62,7 @@ final class TerminPanelProvider extends PanelProvider
                 FilamentInfoWidget::class,
             ])
             ->middleware([
+                SetSessionDomain::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,

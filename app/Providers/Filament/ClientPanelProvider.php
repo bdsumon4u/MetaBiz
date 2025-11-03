@@ -6,6 +6,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Client\Pages\Auth\LoginPage;
 use App\Http\Middleware\BlockRootDomainAccess;
+use App\Http\Middleware\SetSessionDomain;
 use App\Http\Middleware\SetTenantConfig;
 use App\Models\Tenant;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -63,6 +64,7 @@ final class ClientPanelProvider extends PanelProvider
                 FilamentInfoWidget::class,
             ])
             ->middleware([
+                SetSessionDomain::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,

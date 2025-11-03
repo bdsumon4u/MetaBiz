@@ -158,7 +158,7 @@ return [
     |
     */
 
-    'domain' => '.'.parse_url((string) config('app.url'), PHP_URL_HOST),
+    'domain' => env('SESSION_DOMAIN', subdomain()),
 
     /*
     |--------------------------------------------------------------------------

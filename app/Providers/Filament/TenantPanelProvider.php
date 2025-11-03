@@ -9,6 +9,7 @@ use App\Filament\Tenant\Pages\Auth\LoginPage;
 use App\Filament\Tenant\Pages\Dashboard;
 use App\Filament\Tenant\Pages\Tenancy\RegisterTenant;
 use App\Http\Middleware\BlockRootDomainAccess;
+use App\Http\Middleware\SetSessionDomain;
 use App\Http\Middleware\SetTenantConfig;
 use App\Models\Tenant;
 use Filament\Actions\Action;
@@ -97,6 +98,7 @@ final class TenantPanelProvider extends PanelProvider
                 FilamentInfoWidget::class,
             ])
             ->middleware([
+                SetSessionDomain::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
