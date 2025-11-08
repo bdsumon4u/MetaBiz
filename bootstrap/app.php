@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
             App\Http\Middleware\SetSessionDomain::class,
+            App\Http\Middleware\VerifyDomainOwnership::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

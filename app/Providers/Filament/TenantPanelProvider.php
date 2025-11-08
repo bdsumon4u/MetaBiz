@@ -11,6 +11,7 @@ use App\Filament\Tenant\Pages\Tenancy\RegisterTenant;
 use App\Http\Middleware\BlockRootDomainAccess;
 use App\Http\Middleware\SetSessionDomain;
 use App\Http\Middleware\SetTenantConfig;
+use App\Http\Middleware\VerifyDomainOwnership;
 use App\Models\Tenant;
 use Filament\Actions\Action;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -48,6 +49,7 @@ final class TenantPanelProvider extends PanelProvider
                     // ->tenantMenu(false)
                     ->middleware([
                         BlockRootDomainAccess::class,
+                        VerifyDomainOwnership::class,
                     ]),
             ),
         );
@@ -123,7 +125,7 @@ final class TenantPanelProvider extends PanelProvider
             // ->strictAuthorization()
             ->tenantMenuItems([
                 'register' => fn (Action $action): Action => $action->visible(fn (): bool => optional(Filament::auth()->user())->tenants()->count() < 4),
-                // 'profile' => fn (Action $action): Action => $action->url(SettingsCluster::getUrl())
+                'profile' => fn (Action $action): Action => $action->label(__('Settings')),
             ])
             ->tenantRegistration(RegisterTenant::class)
             ->tenantProfile(SettingsCluster::class)

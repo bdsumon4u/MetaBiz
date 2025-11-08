@@ -7,7 +7,6 @@ namespace App\Filament\Pages;
 use App\Models\Tenant;
 use BackedEnum;
 use Filament\Pages\Page;
-use Illuminate\Support\Str;
 
 final class HomePage extends Page
 {
@@ -23,19 +22,18 @@ final class HomePage extends Page
 
     public function mount(): void
     {
-        $domain = request()->getHost();
+        $host = request()->getHost();
 
-        if ($domain === domain()) {
+        if ($host === domain()) {
             return;
         }
 
-        if (Str::endsWith($domain, subdomain())) {
-            $domain = Str::beforeLast($domain, subdomain());
-        }
+        // Use Tenant's resolveByDomain to handle both subdomains and custom domains
+        $this->tenant = Tenant::resolveByDomain($host);
 
-        $this->tenant = Tenant::query()
-            ->where('domain', $domain)
-            ->firstOrFail();
+        if (! $this->tenant instanceof Tenant) {
+            abort(404, 'Tenant not found for this domain.');
+        }
     }
 
     public function getHeading(): string

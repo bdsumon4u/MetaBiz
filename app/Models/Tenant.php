@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\UlidBinaryCast;
+use App\Enums\DomainStatus;
 use App\Exceptions\TenantNotFoundException;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\HasAvatar;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute as AttributeCast;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\Uid\Ulid;
@@ -27,10 +29,33 @@ final class Tenant extends Model implements HasAvatar
         'logo', 'favicon', 'social',
     ];
 
+    /**
+     * Resolve tenant by domain (subdomain or custom domain)
+     */
+    public static function resolveByDomain(string $host): ?self
+    {
+        // Check if it's a subdomain (tenant subdomain, not custom domain)
+        if (Str::endsWith($host, subdomain())) {
+            $subdomain = Str::beforeLast($host, subdomain());
+
+            return self::query()->where('domain', $subdomain)->first();
+        }
+
+        // For custom domains, check tenant_domains table
+        return TenantDomain::query()
+            ->where('domain', $host)
+            ->where('status', DomainStatus::VERIFIED)
+            ->first()?->tenant;
+    }
+
     public function resolveRouteBinding(mixed $value, mixed $field = null): Model
     {
         if ($field === 'domain') {
-            $value = str($value)->beforeLast(subdomain())->toString();
+            $resolved = self::resolveByDomain((string) $value);
+
+            throw_unless($resolved, (new TenantNotFoundException())->setModel(self::class, [$value]));
+
+            return $resolved;
         }
 
         if ($field === 'ulid' && Str::isUlid($value)) {
@@ -48,11 +73,23 @@ final class Tenant extends Model implements HasAvatar
     {
         return AttributeCast::make(
             get: function (?string $value): string {
+                /** @var TenantDomain|null $primaryDomain */
+                $primaryDomain = $this->domains()
+                    ->where('is_primary', true)
+                    ->where('status', DomainStatus::VERIFIED)
+                    ->first();
+
+                if ($primaryDomain) {
+                    return $primaryDomain->domain;
+                }
+
+                // Fallback to subdomain from tenants table
                 if ($value === null || $value === '' || $value === '0') {
                     return '';
                 }
 
-                return is_tld($value) ? $value : subdomain($value);
+                // Return full subdomain URL (e.g., "acme.mbizcrm.test")
+                return subdomain($value);
             },
         );
     }
@@ -80,6 +117,14 @@ final class Tenant extends Model implements HasAvatar
         return $this->users()->wherePivot('is_owner', true);
     }
 
+    /**
+     * @return HasMany<TenantDomain, $this>
+     */
+    public function domains(): HasMany
+    {
+        return $this->hasMany(TenantDomain::class);
+    }
+
     public function getCurrentTenantLabel(): string
     {
         if (optional(Filament::auth()->user())->isOwner($this)) {
@@ -87,21 +132,6 @@ final class Tenant extends Model implements HasAvatar
         }
 
         return '';
-    }
-
-    public function isCustomDomain(): bool
-    {
-        return is_tld($this->getRawOriginal('domain'));
-    }
-
-    public function getSubdomain(): string
-    {
-        return $this->getRawOriginal('domain');
-    }
-
-    public function getCustomDomain(): ?string
-    {
-        return $this->isCustomDomain() ? $this->getRawOriginal('domain') : null;
     }
 
     protected static function booted(): void

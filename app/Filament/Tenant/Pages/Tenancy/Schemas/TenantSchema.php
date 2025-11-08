@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Tenant\Pages\Tenancy\Schemas;
 
+use App\Models\Tenant;
 use Closure;
 use Exception;
 use Filament\Forms\Components\FileUpload;
@@ -13,7 +14,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\Operation;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -92,11 +92,7 @@ final class TenantSchema
     {
         return TextInput::make('domain')
             ->placeholder('e.g., acme')
-            ->hint(fn (string $operation): string => match ($operation) {
-                Operation::Create->value => 'Enter your subdomain prefix',
-                Operation::Edit->value => 'Enter your full custom domain (e.g., yourdomain.com)',
-                default => '',
-            })
+            ->hint('Enter your subdomain prefix.')
             ->required()
             ->maxLength(63)
             ->minLength(3)
@@ -104,9 +100,9 @@ final class TenantSchema
             ->regex('/^[a-z0-9-]+$/')
             ->unique(ignoreRecord: true)
             ->prefixIcon('heroicon-o-globe-alt')
-            ->suffix(fn (string $operation): string => match ($operation) {
-                Operation::Edit->value => '',
-                default => subdomain(''),
+            ->suffix(subdomain())
+            ->afterStateHydrated(function (Set $set, ?Tenant $record): void {
+                $set('domain', $record?->getRawOriginal('domain'));
             })
             ->live(debounce: 500)
             ->afterStateUpdated(function (Set $set, ?string $state): void {
@@ -123,47 +119,17 @@ final class TenantSchema
                 }
             })
             ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                // DNS validation for custom domains
+                // Ensure no dots in subdomain (only subdomain part allowed)
                 if (Str::contains($value, '.')) {
-                    if (! self::validateCustomDomain($value)) {
-                        $fail('This domain does not point to our server. Please ensure your DNS records (CNAME/A) are properly configured to point to: '.domain());
-                    }
-                } else {
-                    // For subdomains, check if they resolve to our server
-                    $fullDomain = $value.'.'.domain();
-                    if (! self::validateSubdomain($fullDomain)) {
-                        $fail('This subdomain does not resolve to our server. Please check your DNS configuration.');
-                    }
+                    $fail('Subdomain cannot contain dots. Only enter the subdomain prefix (e.g., "acme" not "acme.com").');
+                }
+
+                // For subdomains, check if they resolve to our server
+                if (! self::validateSubdomain(subdomain($value))) {
+                    $fail('This subdomain does not resolve to our server. Please check your DNS configuration.');
                 }
             })
             ->columnSpanFull();
-    }
-
-    private static function validateCustomDomain(string $domain): bool
-    {
-        try {
-            $records = dns_get_record($domain, DNS_A + DNS_CNAME);
-            $serverIP = gethostbyname(domain());
-
-            foreach ($records as $record) {
-                if (isset($record['target'])) {
-                    // CNAME record - check if it points to our domain
-                    $targetIP = gethostbyname($record['target']);
-                    if ($targetIP === $serverIP) {
-                        return true;
-                    }
-                } elseif (isset($record['ip'])) {
-                    // A record - check if it points to our server IP
-                    if ($record['ip'] === $serverIP) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        } catch (Exception) {
-            return false;
-        }
     }
 
     private static function validateSubdomain(string $fullDomain): bool

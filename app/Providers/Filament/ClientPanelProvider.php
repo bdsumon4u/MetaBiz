@@ -8,6 +8,7 @@ use App\Filament\Client\Pages\Auth\LoginPage;
 use App\Http\Middleware\BlockRootDomainAccess;
 use App\Http\Middleware\SetSessionDomain;
 use App\Http\Middleware\SetTenantConfig;
+use App\Http\Middleware\VerifyDomainOwnership;
 use App\Models\Tenant;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Auth\MultiFactor\Email\EmailAuthentication;
@@ -75,6 +76,7 @@ final class ClientPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
                 BlockRootDomainAccess::class,
+                VerifyDomainOwnership::class,
             ])
             ->tenantMiddleware([
                 SetTenantConfig::class,

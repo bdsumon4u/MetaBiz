@@ -6,6 +6,8 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\HomePage;
 use App\Http\Middleware\SetSessionDomain;
+use App\Http\Middleware\VerifyDomainOwnership;
+use App\Models\Tenant;
 use Filament\FontProviders\GoogleFontProvider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -32,8 +34,8 @@ final class PublicPanelProvider extends PanelProvider
                 'primary' => Color::Blue,
             ])
             ->font('Roboto', provider: GoogleFontProvider::class)
-            ->brandLogo(fn (): null => null)
-            ->favicon(fn (): null => null)
+            ->brandLogo(fn (): ?string => $this->resolveTenant()?->getFilamentLogoUrl())
+            ->favicon(fn (): ?string => $this->resolveTenant()?->getFilamentAvatarUrl())
             ->globalSearch()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->sidebarWidth('16rem')
@@ -59,9 +61,15 @@ final class PublicPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                VerifyDomainOwnership::class,
             ])
             ->viteTheme('resources/css/filament/public/theme.css')
             ->unsavedChangesAlerts()
             ->spa(hasPrefetching: true);
+    }
+
+    private function resolveTenant(): ?Tenant
+    {
+        return Tenant::resolveByDomain(request()->getHost());
     }
 }

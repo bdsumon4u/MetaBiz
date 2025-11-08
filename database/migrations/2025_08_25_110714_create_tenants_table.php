@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\DomainStatus;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -29,6 +30,20 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        Schema::create('tenant_domains', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
+            $table->string('domain')->unique();
+            $table->string('token');
+            $table->string('status')->default(DomainStatus::PENDING);
+            $table->timestamp('verified_at')->nullable();
+            $table->timestamp('last_verified_at')->nullable();
+            $table->boolean('is_primary')->default(false);
+            $table->timestamps();
+
+            $table->index(['tenant_id', 'is_primary']);
+        });
+
         Schema::create('tenant_user', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tenant_id')->constrained()->cascadeOnDelete();
@@ -46,6 +61,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('tenant_user');
+        Schema::dropIfExists('tenant_domains');
         Schema::dropIfExists('tenants');
     }
 };
