@@ -17,6 +17,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -57,7 +58,12 @@ final class CustomDomain extends Page implements HasTable
                 TextColumn::make('domain')
                     ->label('Domain')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->url(function (TenantDomain $record) {
+                        return request()->getScheme().'://'.$record->domain;
+                    })
+                    ->openUrlInNewTab()
+                    ->icon(Heroicon::OutlinedGlobeAlt),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
