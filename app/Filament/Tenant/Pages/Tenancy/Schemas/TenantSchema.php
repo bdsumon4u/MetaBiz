@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Filament\Tenant\Pages\Tenancy\Schemas;
 
 use App\Models\Tenant;
+use App\Services\OtpService;
 use Closure;
 use Exception;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Schema;
@@ -147,21 +152,128 @@ final class TenantSchema
     private static function contactFields(): array
     {
         return [
-            PhoneInput::make('phone')
-                ->label('Tenant Phone')
-                ->placeholder('01812-345678')
-                ->required()
-                ->disallowDropdown()
-                ->defaultCountry('BD')
-                ->initialCountry('BD')
-                ->unique(ignoreRecord: true),
-            TextInput::make('email')
-                ->label('Tenant Email')
-                ->placeholder('e.g., hello@acme.com')
-                ->email()
-                ->required()
-                ->unique(ignoreRecord: true)
-                ->prefixIcon('heroicon-o-envelope'),
+            Grid::make(5)->schema([
+                TextInput::make('email')
+                    ->label('Tenant Email')
+                    ->placeholder('e.g., hello@acme.com')
+                    ->email()
+                    ->required()
+                    ->unique(ignoreRecord: true)
+                    ->prefixIcon('heroicon-o-envelope')
+                    ->suffixAction(
+                        Action::make('send_email_otp')
+                            ->label('Send OTP')
+                            ->icon('heroicon-o-paper-airplane')
+                            ->action(function (Set $set, Get $get): void {
+                                $email = $get('email');
+                                if (! $email) {
+                                    Notification::make()
+                                        ->title('Email required')
+                                        ->body('Please enter your email address first.')
+                                        ->danger()
+                                        ->send();
+
+                                    return;
+                                }
+
+                                $service = app(OtpService::class);
+                                $sessionId = session()->getId();
+                                $service->sendEmailOtp($email, $sessionId);
+
+                                Notification::make()
+                                    ->title('OTP sent')
+                                    ->body('A verification code has been sent to your email address.')
+                                    ->success()
+                                    ->send();
+                            })
+                    )
+                    ->columnSpan(3),
+                TextInput::make('email_otp')
+                    ->label('Email OTP')
+                    ->placeholder('Enter 6-digit code')
+                    ->numeric()
+                    ->length(6)
+                    ->required()
+                    ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                        $email = $get('email');
+                        $sessionId = session()->getId();
+
+                        if (! $email) {
+                            $fail('Email address is required.');
+
+                            return;
+                        }
+
+                        $service = app(OtpService::class);
+                        if (! $service->verifyOtp($email, 'email', (string) $value, $sessionId)) {
+                            $fail('Invalid or expired verification code. Please click "Send OTP" to receive a new code.');
+                        }
+                    })
+                    ->columnSpan(2),
+            ])
+                ->columnSpanFull(),
+            Grid::make(5)->schema([
+                PhoneInput::make('phone')
+                    ->label('Tenant Phone')
+                    ->placeholder('01812-345678')
+                    ->required()
+                    ->disallowDropdown()
+                    ->defaultCountry('BD')
+                    ->initialCountry('BD')
+                    ->unique(ignoreRecord: true)
+                    ->prefixIcon('heroicon-o-phone')
+                    ->suffixAction(
+                        Action::make('send_phone_otp')
+                            ->label('Send OTP')
+                            ->icon('heroicon-o-paper-airplane')
+                            ->action(function (Set $set, Get $get): void {
+                                $phone = $get('phone');
+                                if (! $phone) {
+                                    Notification::make()
+                                        ->title('Phone required')
+                                        ->body('Please enter your phone number first.')
+                                        ->danger()
+                                        ->send();
+
+                                    return;
+                                }
+
+                                $service = app(OtpService::class);
+                                $sessionId = session()->getId();
+                                $service->sendPhoneOtp($phone, $sessionId);
+
+                                Notification::make()
+                                    ->title('OTP sent')
+                                    ->body('A verification code has been sent to your phone number.')
+                                    ->success()
+                                    ->send();
+                            })
+                    )
+                    ->columnSpan(3),
+                TextInput::make('phone_otp')
+                    ->label('Phone OTP')
+                    ->placeholder('Enter 6-digit code')
+                    ->numeric()
+                    ->length(6)
+                    ->required()
+                    ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                        $phone = $get('phone');
+                        $sessionId = session()->getId();
+
+                        if (! $phone) {
+                            $fail('Phone number is required.');
+
+                            return;
+                        }
+
+                        $service = app(OtpService::class);
+                        if (! $service->verifyOtp($phone, 'phone', (string) $value, $sessionId)) {
+                            $fail('Invalid or expired verification code. Please click "Send OTP" to receive a new code.');
+                        }
+                    })
+                    ->columnSpan(2),
+            ])
+                ->columnSpanFull(),
         ];
     }
 

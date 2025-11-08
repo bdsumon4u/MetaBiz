@@ -59,9 +59,7 @@ final class CustomDomain extends Page implements HasTable
                     ->label('Domain')
                     ->searchable()
                     ->sortable()
-                    ->url(function (TenantDomain $record) {
-                        return request()->getScheme().'://'.$record->domain;
-                    })
+                    ->url(fn (TenantDomain $record): string => request()->getScheme().'://'.$record->domain)
                     ->openUrlInNewTab()
                     ->icon(Heroicon::OutlinedGlobeAlt),
                 TextColumn::make('status')
