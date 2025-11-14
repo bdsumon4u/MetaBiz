@@ -36,6 +36,13 @@ if (! function_exists('subdomain')) {
     }
 }
 
+if (! function_exists('is_subdomain')) {
+    function is_subdomain(string $value): bool
+    {
+        return Str::endsWith($value, subdomain());
+    }
+}
+
 if (! function_exists('domain_verification_txt_prefix')) {
     /**
      * Get the TXT record prefix for domain verification

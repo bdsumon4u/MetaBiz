@@ -6,7 +6,6 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 final class SetSessionDomain
@@ -20,7 +19,7 @@ final class SetSessionDomain
     {
         $host = $request->getHost();
 
-        if ($host === domain() || Str::endsWith($host, subdomain())) {
+        if ($host === domain() || is_subdomain($host)) {
             config(['session.domain' => subdomain()]);
         } else {
             config(['session.domain' => null]);

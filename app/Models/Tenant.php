@@ -9,6 +9,7 @@ use App\Enums\DomainStatus;
 use App\Exceptions\TenantNotFoundException;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\HasAvatar;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute as AttributeCast;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -35,17 +36,18 @@ final class Tenant extends Model implements HasAvatar
     public static function resolveByDomain(string $host): ?self
     {
         // Check if it's a subdomain (tenant subdomain, not custom domain)
-        if (Str::endsWith($host, subdomain())) {
-            $subdomain = Str::beforeLast($host, subdomain());
+        if (is_subdomain($host)) {
+            $prefix = Str::beforeLast($host, subdomain());
 
-            return self::query()->where('domain', $subdomain)->first();
+            return self::query()->where('domain', $prefix)->first();
         }
 
         // For custom domains, check tenant_domains table
-        return TenantDomain::query()
-            ->where('domain', $host)
-            ->where('status', DomainStatus::VERIFIED)
-            ->first()?->tenant;
+        return self::query()
+            ->whereRelation('domains', fn (Builder $query) => $query
+                ->where(['domain' => $host, 'status' => DomainStatus::VERIFIED])
+            )
+            ->sole();
     }
 
     public function resolveRouteBinding(mixed $value, mixed $field = null): Model
@@ -72,24 +74,19 @@ final class Tenant extends Model implements HasAvatar
     public function domain(): AttributeCast
     {
         return AttributeCast::make(
-            get: function (?string $value): string {
+            get: function (string $value): string {
+                // Use loaded relationship if available to avoid N+1 queries
+                $domains = $this->relationLoaded('domains')
+                    ? $this->domains
+                    : $this->domains();
+
                 /** @var TenantDomain|null $primaryDomain */
-                $primaryDomain = $this->domains()
+                $primaryDomain = $domains
                     ->where('is_primary', true)
                     ->where('status', DomainStatus::VERIFIED)
-                    ->first();
+                    ->value('domain');
 
-                if ($primaryDomain) {
-                    return $primaryDomain->domain;
-                }
-
-                // Fallback to subdomain from tenants table
-                if ($value === null || $value === '' || $value === '0') {
-                    return '';
-                }
-
-                // Return full subdomain URL (e.g., "acme.mbizcrm.test")
-                return subdomain($value);
+                return $primaryDomain ?? subdomain($value);
             },
         );
     }

@@ -187,6 +187,9 @@ final class TenantSchema
                                     ->send();
                             })
                     )
+                    ->extraAttributes([
+                        'x-on:keydown.enter.prevent' => '$wire.sendEmailOtp()',
+                    ])
                     ->columnSpan(3),
                 TextInput::make('email_otp')
                     ->label('Email OTP')
@@ -249,6 +252,9 @@ final class TenantSchema
                                     ->send();
                             })
                     )
+                    ->extraAttributes([
+                        'x-on:keydown.enter.prevent' => '$wire.sendPhoneOtp()',
+                    ])
                     ->columnSpan(3),
                 TextInput::make('phone_otp')
                     ->label('Phone OTP')

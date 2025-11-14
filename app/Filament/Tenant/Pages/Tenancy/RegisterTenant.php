@@ -49,6 +49,69 @@ final class RegisterTenant extends BaseRegisterTenant
         return TenantSchema::configure($schema);
     }
 
+    public function sendEmailOtp(): void
+    {
+        $data = $this->form->getState();
+        $email = $data['email'] ?? null;
+
+        if (! $email) {
+            \Filament\Notifications\Notification::make()
+                ->title('Email required')
+                ->body('Please enter your email address first.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        // Validate email format
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            \Filament\Notifications\Notification::make()
+                ->title('Invalid email')
+                ->body('Please enter a valid email address.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $service = app(OtpService::class);
+        $sessionId = session()->getId();
+        $service->sendEmailOtp($email, $sessionId);
+
+        \Filament\Notifications\Notification::make()
+            ->title('OTP sent')
+            ->body('A verification code has been sent to your email address.')
+            ->success()
+            ->send();
+    }
+
+    public function sendPhoneOtp(): void
+    {
+        $data = $this->form->getState();
+        $phone = $data['phone'] ?? null;
+
+        if (! $phone) {
+            \Filament\Notifications\Notification::make()
+                ->title('Phone required')
+                ->body('Please enter your phone number first.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $service = app(OtpService::class);
+        $sessionId = session()->getId();
+        $service->sendPhoneOtp($phone, $sessionId);
+
+        \Filament\Notifications\Notification::make()
+            ->title('OTP sent')
+            ->body('A verification code has been sent to your phone number.')
+            ->success()
+            ->send();
+    }
+
     protected function handleRegistration(array $data): Tenant
     {
         // Verify OTPs before registration

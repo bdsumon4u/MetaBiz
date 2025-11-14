@@ -9,7 +9,6 @@ use App\Models\TenantDomain;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 final class VerifyDomainOwnership
@@ -40,7 +39,7 @@ final class VerifyDomainOwnership
         }
 
         // Check if it's a subdomain (tenant subdomain, not custom domain)
-        if (Str::endsWith($host, subdomain())) {
+        if (is_subdomain($host)) {
             // Subdomains are handled by the tenant's domain field in tenants table
             // No verification needed for subdomains as they're managed by the platform
             return $next($request);

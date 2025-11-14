@@ -193,7 +193,6 @@ final class CustomDomain extends Page implements HasTable
                     ])
                     ->action(function (array $data) use ($tenant): void {
                         $domain = str($data['domain'])->lower()->trim()->toString();
-                        $rootDomain = domain();
 
                         // Ensure it's a TLD domain (custom domain), not a subdomain
                         if (! is_tld($domain)) {
@@ -207,7 +206,7 @@ final class CustomDomain extends Page implements HasTable
                         }
 
                         // Ensure it's not a subdomain of the root domain
-                        if (str($domain)->endsWith('.'.$rootDomain)) {
+                        if (is_subdomain($domain)) {
                             Notification::make()
                                 ->title('Subdomain not allowed')
                                 ->body('Subdomains cannot be added as custom domains. Please use a different domain.')
