@@ -8,6 +8,8 @@ use App\Filament\Tenant\Clusters\Settings\SettingsCluster;
 use App\Filament\Tenant\Pages\Tenancy\Schemas\TenantSchema;
 use App\Models\Tenant;
 use Filament\Facades\Filament;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Pages\Tenancy\EditTenantProfile;
@@ -15,8 +17,10 @@ use Filament\Panel;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Route;
 
-final class EditProfile extends EditTenantProfile
+final class EditProfile extends EditTenantProfile implements HasForms
 {
+    use InteractsWithForms;
+
     protected static ?string $slug = 'profile';
 
     protected static ?string $navigationLabel = 'Profile';
@@ -43,7 +47,11 @@ final class EditProfile extends EditTenantProfile
 
     public function form(Schema $schema): Schema
     {
-        return TenantSchema::configure($schema);
+        return $schema->components([
+            TenantSchema::nameField(),
+            TenantSchema::domainField(),
+            TenantSchema::aboutField(),
+        ])->columns(2);
     }
 
     public function mount(): void

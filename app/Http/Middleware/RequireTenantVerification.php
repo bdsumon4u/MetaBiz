@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Filament\Tenant\Clusters\Settings\Pages\ContactPage;
 use App\Models\Tenant;
 use Closure;
 use Filament\Facades\Filament;
@@ -26,12 +27,12 @@ final class RequireTenantVerification
             return $next($request);
         }
 
-        if ($request->fullUrlIs(Filament::getTenantProfileUrl())) {
+        if ($request->fullUrlIs(ContactPage::getUrl())) {
             return $next($request);
         }
 
         return redirect()
-            ->to(Filament::getTenantProfileUrl())
+            ->to(ContactPage::getUrl())
             ->with('warning', 'Please verify your email and phone to access all features.');
     }
 }

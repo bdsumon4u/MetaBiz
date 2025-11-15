@@ -59,16 +59,16 @@ final class TenantSchema
                         ->columns(2),
                 ])
                     ->submitAction(new HtmlString(Blade::render(<<<'BLADE'
-                    <x-filament::button
-                        type="submit"
-                    >
-                        Submit
-                    </x-filament::button>
-                BLADE))),
+                        <x-filament::button
+                            type="submit"
+                        >
+                            Submit
+                        </x-filament::button>
+                    BLADE))),
             ]);
     }
 
-    private static function nameField(bool $syncDomain = true): TextInput
+    public static function nameField(bool $syncDomain = true): TextInput
     {
         $field = TextInput::make('name')
             ->label('Tenant Name')
@@ -93,7 +93,7 @@ final class TenantSchema
         return $field;
     }
 
-    private static function domainField(): TextInput
+    public static function domainField(): TextInput
     {
         return TextInput::make('domain')
             ->placeholder('e.g., acme')
@@ -141,7 +141,7 @@ final class TenantSchema
             ->columnSpanFull();
     }
 
-    private static function validateSubdomain(string $fullDomain): bool
+    public static function validateSubdomain(string $fullDomain): bool
     {
         try {
             $serverIP = gethostbyname(domain());
@@ -153,7 +153,7 @@ final class TenantSchema
         }
     }
 
-    private static function contactFields(): array
+    public static function contactFields(): array
     {
         return [
             // Email field - full width during registration, with OTP in edit mode
@@ -331,7 +331,7 @@ final class TenantSchema
         ];
     }
 
-    private static function aboutField(): RichEditor
+    public static function aboutField(): RichEditor
     {
         return RichEditor::make('about')
             ->label('About')
@@ -345,7 +345,7 @@ final class TenantSchema
             ]);
     }
 
-    private static function brandingFields(): array
+    public static function brandingFields(): array
     {
         return [
             FileUpload::make('logo')
@@ -362,7 +362,7 @@ final class TenantSchema
         ];
     }
 
-    private static function locationFields(): array
+    public static function locationFields(): array
     {
         return [
             Textarea::make('street')

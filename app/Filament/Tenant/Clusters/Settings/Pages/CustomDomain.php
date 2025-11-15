@@ -33,7 +33,7 @@ final class CustomDomain extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Domain';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     protected string $view = 'filament.tenant.clusters.settings.pages.custom-domain';
 
