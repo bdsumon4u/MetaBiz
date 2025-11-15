@@ -47,7 +47,7 @@ final class Tenant extends Model implements HasAvatar
             ->whereRelation('domains', fn (Builder $query) => $query
                 ->where(['domain' => $host, 'status' => DomainStatus::VERIFIED])
             )
-            ->sole();
+            ->first();
     }
 
     public function resolveRouteBinding(mixed $value, mixed $field = null): Model
@@ -73,22 +73,21 @@ final class Tenant extends Model implements HasAvatar
 
     public function domain(): AttributeCast
     {
-        return AttributeCast::make(
-            get: function (string $value): string {
-                // Use loaded relationship if available to avoid N+1 queries
-                $domains = $this->relationLoaded('domains')
-                    ? $this->domains
-                    : $this->domains();
+        return AttributeCast::get(function (string $value): string {
+            if (is_subdomain(request()->getHost())) {
+                return subdomain($value);
+            }
 
-                /** @var TenantDomain|null $primaryDomain */
-                $primaryDomain = $domains
-                    ->where('is_primary', true)
-                    ->where('status', DomainStatus::VERIFIED)
-                    ->value('domain');
-
-                return $primaryDomain ?? subdomain($value);
-            },
-        );
+            // Use loaded relationship if available to avoid N+1 queries
+            return when(
+                $this->relationLoaded('domains'),
+                fn () => $this->domains,
+                fn () => $this->domains()
+            )
+                ->where('is_primary', true)
+                ->where('status', DomainStatus::VERIFIED)
+                ->value('domain') ?? subdomain($value);
+        });
     }
 
     public function getFilamentAvatarUrl(): ?string

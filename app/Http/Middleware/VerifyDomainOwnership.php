@@ -14,11 +14,6 @@ use Symfony\Component\HttpFoundation\Response;
 final class VerifyDomainOwnership
 {
     /**
-     * Cache TTL in seconds (24 hours)
-     */
-    private const CACHE_TTL = 86400;
-
-    /**
      * Handle an incoming request.
      *
      * @param  Closure(Request): (Response)  $next
@@ -26,10 +21,9 @@ final class VerifyDomainOwnership
     public function handle(Request $request, Closure $next): Response
     {
         $host = $request->getHost();
-        $rootDomain = domain();
 
         // Allow root domain access (handled by other middleware)
-        if ($host === $rootDomain) {
+        if ($host === domain()) {
             return $next($request);
         }
 
@@ -45,15 +39,15 @@ final class VerifyDomainOwnership
             return $next($request);
         }
 
-        // For custom domains, verify ownership using cache
-        $cacheKey = TenantDomain::getDomainVerificationCacheKey($host);
-
         // Check cache first (much faster than database query)
-        $isVerified = Cache::remember($cacheKey, self::CACHE_TTL, fn (): bool =>
-            // Check if domain exists in tenant_domains table (verified only)
-            TenantDomain::query()->where('domain', $host)
+        $isVerified = Cache::remember(
+            TenantDomain::getDomainVerificationCacheKey($host),
+            now()->addDay(),
+            fn (): bool => TenantDomain::query()
                 ->where('status', DomainStatus::VERIFIED)
-                ->exists());
+                ->where('domain', $host)
+                ->exists(),
+        );
 
         if ($isVerified) {
             // Domain is verified, allow access
