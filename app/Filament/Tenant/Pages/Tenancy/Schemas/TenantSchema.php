@@ -37,9 +37,13 @@ final class TenantSchema
                         ->schema([
                             self::nameField(),
                             self::domainField(),
-                            ...self::contactFields(),
                             self::aboutField(),
                         ])
+                        ->columns(2),
+
+                    // Contact Step
+                    Wizard\Step::make('Contact')
+                        ->schema(self::contactFields())
                         ->columns(2),
 
                     // Branding Step
@@ -52,11 +56,6 @@ final class TenantSchema
                     Wizard\Step::make('Location')
                         ->schema(self::locationFields())
                         ->hiddenOn('edit')
-                        ->columns(2),
-
-                    // Social Media Step
-                    Wizard\Step::make('Social Media')
-                        ->schema(self::socialFields())
                         ->columns(2),
                 ])
                     ->submitAction(new HtmlString(Blade::render(<<<'BLADE'
@@ -108,7 +107,11 @@ final class TenantSchema
             ->prefixIcon('heroicon-o-globe-alt')
             ->suffix(subdomain())
             ->afterStateHydrated(function (Set $set, ?Tenant $record): void {
-                $set('domain', $record?->getRawOriginal('domain'));
+                if (! $record instanceof Tenant) {
+                    return;
+                }
+
+                $set('domain', $record->getRawOriginal('domain'));
             })
             ->live(debounce: 500)
             ->afterStateUpdated(function (Set $set, ?string $state): void {
@@ -375,36 +378,6 @@ final class TenantSchema
             TextInput::make('city')
                 ->label('City')
                 ->required(),
-        ];
-    }
-
-    private static function socialFields(): array
-    {
-        return [
-            TextInput::make('facebook')
-                ->label('Facebook')
-                ->placeholder('https://facebook.com/username')
-                ->url(),
-            TextInput::make('twitter')
-                ->label('Twitter')
-                ->placeholder('https://twitter.com/username')
-                ->url(),
-            TextInput::make('instagram')
-                ->label('Instagram')
-                ->placeholder('https://instagram.com/username')
-                ->url(),
-            TextInput::make('tiktok')
-                ->label('TikTok')
-                ->placeholder('https://tiktok.com/@username')
-                ->url(),
-            TextInput::make('youtube')
-                ->label('YouTube')
-                ->placeholder('https://youtube.com/channel/username')
-                ->url(),
-            TextInput::make('linkedin')
-                ->label('LinkedIn')
-                ->placeholder('https://linkedin.com/in/username')
-                ->url(),
         ];
     }
 }

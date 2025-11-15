@@ -32,8 +32,8 @@ final class RegisterTenant extends BaseRegisterTenant
 
         if (! app()->isProduction()) {
             $this->form->fill([
-                'domain' => 'acme',
                 'name' => 'Acme',
+                'domain' => 'acme',
                 'email' => 'acme@hotash.tech',
                 'phone' => '01717171717',
                 'about' => 'Acme is a company that makes widgets. It is a great company.',
