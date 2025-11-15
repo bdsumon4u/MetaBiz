@@ -7,14 +7,17 @@ namespace App\Models;
 use App\Casts\UlidBinaryCast;
 use App\Enums\DomainStatus;
 use App\Exceptions\TenantNotFoundException;
+use App\Traits\MustVerifyPhone;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\HasAvatar;
+use Illuminate\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute as AttributeCast;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\Uid\Ulid;
@@ -23,6 +26,10 @@ final class Tenant extends Model implements HasAvatar
 {
     /** @use HasFactory<\Database\Factories\TenantFactory> */
     use HasFactory;
+
+    use MustVerifyEmail;
+    use MustVerifyPhone;
+    use Notifiable;
 
     protected $fillable = [
         'name', 'ulid', 'domain',
@@ -82,7 +89,7 @@ final class Tenant extends Model implements HasAvatar
             return when(
                 $this->relationLoaded('domains'),
                 fn () => $this->domains,
-                fn () => $this->domains()
+                fn (): HasMany => $this->domains()
             )
                 ->where('is_primary', true)
                 ->where('status', DomainStatus::VERIFIED)
@@ -128,6 +135,38 @@ final class Tenant extends Model implements HasAvatar
         }
 
         return '';
+    }
+
+    /**
+     * Check if tenant is older than 1 month
+     */
+    public function isOlderThanOneMonth(): bool
+    {
+        return $this->created_at->copy()->addMonth()->isPast();
+    }
+
+    /**
+     * Check if tenant requires verification (older than 1 month and not fully verified)
+     */
+    public function requiresVerification(): bool
+    {
+        return $this->isOlderThanOneMonth() && ! $this->isFullyVerified();
+    }
+
+    /**
+     * Check if verification is recommended (under 1 month and not fully verified)
+     */
+    public function shouldRecommendVerification(): bool
+    {
+        return ! $this->isOlderThanOneMonth() && ! $this->isFullyVerified();
+    }
+
+    /**
+     * Check if tenant is fully verified (both email and phone verified)
+     */
+    public function isFullyVerified(): bool
+    {
+        return $this->hasVerifiedEmail() && $this->hasVerifiedPhone();
     }
 
     protected static function booted(): void

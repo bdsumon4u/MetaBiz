@@ -9,6 +9,7 @@ use App\Filament\Tenant\Pages\Auth\LoginPage;
 use App\Filament\Tenant\Pages\Dashboard;
 use App\Filament\Tenant\Pages\Tenancy\RegisterTenant;
 use App\Http\Middleware\BlockRootDomainAccess;
+use App\Http\Middleware\RequireTenantVerification;
 use App\Http\Middleware\SetSessionDomain;
 use App\Http\Middleware\SetTenantConfig;
 use App\Http\Middleware\VerifyDomainOwnership;
@@ -113,6 +114,7 @@ final class TenantPanelProvider extends PanelProvider
             ])
             ->tenantMiddleware([
                 SetTenantConfig::class,
+                RequireTenantVerification::class,
             ], isPersistent: true)
             ->authMiddleware([
                 Authenticate::class,

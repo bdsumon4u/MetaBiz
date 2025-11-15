@@ -114,31 +114,38 @@ final class RegisterTenant extends BaseRegisterTenant
 
     protected function handleRegistration(array $data): Tenant
     {
-        // Verify OTPs before registration
         $sessionId = session()->getId();
         $otpService = app(OtpService::class);
 
-        // Verify email OTP
-        if (! $otpService->verifyOtp($data['email'], 'email', $data['email_otp'] ?? '', $sessionId)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'email_otp' => 'Email verification code is invalid or expired.',
-            ]);
+        // Verify email OTP if provided (optional)
+        $emailVerified = false;
+        if (filled($data['email_otp'] ?? '')) {
+            $emailVerified = $otpService->verifyOtp($data['email'], 'email', $data['email_otp'], $sessionId);
+            if (! $emailVerified) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'email_otp' => 'Email verification code is invalid or expired.',
+                ]);
+            }
         }
 
-        // Verify phone OTP
-        if (! $otpService->verifyOtp($data['phone'], 'phone', $data['phone_otp'] ?? '', $sessionId)) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'phone_otp' => 'Phone verification code is invalid or expired.',
-            ]);
+        // Verify phone OTP if provided (optional)
+        $phoneVerified = false;
+        if (filled($data['phone_otp'] ?? '')) {
+            $phoneVerified = $otpService->verifyOtp($data['phone'], 'phone', $data['phone_otp'], $sessionId);
+            if (! $phoneVerified) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'phone_otp' => 'Phone verification code is invalid or expired.',
+                ]);
+            }
         }
 
         $tenant = Tenant::query()->create(Arr::only($data, ['domain', 'name', 'email', 'phone', 'about', 'logo', 'favicon', 'social']));
         $tenant->users()->attach(Filament::auth()->user(), ['is_owner' => true]);
 
-        // Mark email and phone as verified
+        // Mark email and phone as verified only if OTPs were provided and verified
         $tenant->update([
-            'email_verified_at' => now(),
-            'phone_verified_at' => now(),
+            'email_verified_at' => $emailVerified ? now() : null,
+            'phone_verified_at' => $phoneVerified ? now() : null,
         ]);
 
         return $tenant;

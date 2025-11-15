@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Operation;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -73,7 +74,7 @@ final class TenantSchema
         $field = TextInput::make('name')
             ->label('Tenant Name')
             ->placeholder('e.g., Acme Inc.')
-            ->helperText('Use your organization or brand name.')
+            ->hint('Use your organization or brand name.')
             ->required()
             ->maxLength(255)
             ->prefixIcon('heroicon-o-building-storefront')
@@ -152,10 +153,19 @@ final class TenantSchema
     private static function contactFields(): array
     {
         return [
+            // Email field - full width during registration, with OTP in edit mode
             Grid::make(5)->schema([
                 TextInput::make('email')
                     ->label('Tenant Email')
                     ->placeholder('e.g., hello@acme.com')
+                    ->hint('Enter the primary email address for your tenant.')
+                    ->helperText(function (string $operation): ?string {
+                        if ($operation === Operation::Edit->value) {
+                            return null;
+                        }
+
+                        return 'You need to verify this email address later.';
+                    })
                     ->email()
                     ->required()
                     ->unique(ignoreRecord: true)
@@ -164,6 +174,7 @@ final class TenantSchema
                         Action::make('send_email_otp')
                             ->label('Send OTP')
                             ->icon('heroicon-o-paper-airplane')
+                            ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedEmail())
                             ->action(function (Set $set, Get $get): void {
                                 $email = $get('email');
                                 if (! $email) {
@@ -187,17 +198,29 @@ final class TenantSchema
                                     ->send();
                             })
                     )
-                    ->extraAttributes([
+                    ->extraAttributes(fn (?Tenant $record): array => $record instanceof Tenant ? [
                         'x-on:keydown.enter.prevent' => '$wire.sendEmailOtp()',
-                    ])
-                    ->columnSpan(3),
+                    ] : [])
+                    ->columnSpan(fn (?Tenant $record): int => $record instanceof Tenant ? 3 : 5),
                 TextInput::make('email_otp')
                     ->label('Email OTP')
                     ->placeholder('Enter 6-digit code')
-                    ->numeric()
                     ->length(6)
-                    ->required()
-                    ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                    ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedEmail())
+                    ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedEmail())
+                    ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+                        // Required if tenant is older than 1 month and not verified
+                        if ($record && $record->isOlderThanOneMonth() && ! $record->hasVerifiedEmail() && blank($value)) {
+                            $fail('Email verification is required for tenants older than 1 month.');
+
+                            return;
+                        }
+
+                        // Only validate if OTP is provided
+                        if (blank($value)) {
+                            return;
+                        }
+
                         $email = $get('email');
                         $sessionId = session()->getId();
 
@@ -215,12 +238,21 @@ final class TenantSchema
                     ->columnSpan(2),
             ])
                 ->columnSpanFull(),
+            // Phone field - full width during registration, with OTP in edit mode
             Grid::make(5)->schema([
                 PhoneInput::make('phone')
                     ->label('Tenant Phone')
                     ->placeholder('01812-345678')
+                    ->hint('Enter the primary phone number for your tenant.')
+                    ->helperText(function (string $operation): ?string {
+                        if ($operation === Operation::Edit->value) {
+                            return null;
+                        }
+
+                        return 'You need to verify this phone number later.';
+                    })
                     ->required()
-                    ->disallowDropdown()
+                    // ->disallowDropdown()
                     ->defaultCountry('BD')
                     ->initialCountry('BD')
                     ->unique(ignoreRecord: true)
@@ -229,6 +261,7 @@ final class TenantSchema
                         Action::make('send_phone_otp')
                             ->label('Send OTP')
                             ->icon('heroicon-o-paper-airplane')
+                            ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedPhone())
                             ->action(function (Set $set, Get $get): void {
                                 $phone = $get('phone');
                                 if (! $phone) {
@@ -252,17 +285,29 @@ final class TenantSchema
                                     ->send();
                             })
                     )
-                    ->extraAttributes([
+                    ->extraAttributes(fn (?Tenant $record): array => $record instanceof Tenant ? [
                         'x-on:keydown.enter.prevent' => '$wire.sendPhoneOtp()',
-                    ])
-                    ->columnSpan(3),
+                    ] : [])
+                    ->columnSpan(fn (?Tenant $record): int => $record instanceof Tenant ? 3 : 5),
                 TextInput::make('phone_otp')
                     ->label('Phone OTP')
                     ->placeholder('Enter 6-digit code')
-                    ->numeric()
                     ->length(6)
-                    ->required()
-                    ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                    ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedPhone())
+                    ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedPhone())
+                    ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+                        // Required if tenant is older than 1 month and not verified
+                        if ($record && $record->isOlderThanOneMonth() && ! $record->hasVerifiedPhone() && blank($value)) {
+                            $fail('Phone verification is required for tenants older than 1 month.');
+
+                            return;
+                        }
+
+                        // Only validate if OTP is provided
+                        if (blank($value)) {
+                            return;
+                        }
+
                         $phone = $get('phone');
                         $sessionId = session()->getId();
 
