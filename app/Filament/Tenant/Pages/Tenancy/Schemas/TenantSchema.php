@@ -209,7 +209,17 @@ final class TenantSchema
                     ->label('Email OTP')
                     ->placeholder('Enter 6-digit code')
                     ->length(6)
-                    ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedEmail())
+                    ->visibleJs(function (?Tenant $record) {
+                        if (! $record) {
+                            return 'false';
+                        }
+
+                        if (! $record->hasVerifiedEmail()) {
+                            return 'true';
+                        }
+
+                        return "!!\$get('email') && \$get('email') !== '{$record->email}'";
+                    })
                     ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedEmail())
                     ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
                         // Required if tenant is older than 1 month and not verified
@@ -296,7 +306,17 @@ final class TenantSchema
                     ->label('Phone OTP')
                     ->placeholder('Enter 6-digit code')
                     ->length(6)
-                    ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedPhone())
+                    ->visibleJs(function (?Tenant $record) {
+                        if (! $record) {
+                            return 'false';
+                        }
+
+                        if (! $record->hasVerifiedPhone()) {
+                            return 'true';
+                        }
+
+                        return "!!\$get('phone') && \$get('phone') !== '{$record->phone}'";
+                    })
                     ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedPhone())
                     ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
                         // Required if tenant is older than 1 month and not verified

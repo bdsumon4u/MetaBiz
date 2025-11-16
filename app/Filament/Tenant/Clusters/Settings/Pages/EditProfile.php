@@ -77,6 +77,38 @@ final class EditProfile extends EditTenantProfile
         }
     }
 
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $tenant = Filament::getTenant();
+
+        if (! $tenant instanceof Tenant) {
+            return $data;
+        }
+
+        // If email OTP was provided and validation passed, set email_verified_at
+        // The validation rule already verified the OTP, so we can trust it's valid
+        if (filled($data['email_otp'] ?? '')) {
+            $email = $data['email'] ?? $tenant->email;
+            if ($email) {
+                $data['email_verified_at'] = now();
+            }
+        }
+
+        // If phone OTP was provided and validation passed, set phone_verified_at
+        // The validation rule already verified the OTP, so we can trust it's valid
+        if (filled($data['phone_otp'] ?? '')) {
+            $phone = $data['phone'] ?? $tenant->phone;
+            if ($phone) {
+                $data['phone_verified_at'] = now();
+            }
+        }
+
+        // Remove OTP fields from data as they shouldn't be saved to the database
+        unset($data['email_otp'], $data['phone_otp']);
+
+        return $data;
+    }
+
     protected function getFormActions(): array
     {
         return [

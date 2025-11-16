@@ -96,9 +96,7 @@ final readonly class OtpService
             return false;
         }
 
-        $otp->update(['verified' => true]);
-
-        return true;
+        return $otp->update(['verified' => true]);
     }
 
     /**
