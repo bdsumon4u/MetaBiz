@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\DomainStatus;
 use App\Models\TenantDomain;
 use Exception;
 
@@ -16,6 +17,19 @@ final readonly class DomainVerificationService
     {
         // In local environment, auto-verify .test domains
         if (app()->environment('local') && str($tenantDomain->domain)->endsWith('.test')) {
+            // Check if another tenant has already verified this domain
+            $existingVerified = TenantDomain::query()
+                ->where('domain', $tenantDomain->domain)
+                ->where('status', DomainStatus::VERIFIED)
+                ->where('id', '!=', $tenantDomain->id)
+                ->exists();
+
+            if ($existingVerified) {
+                $tenantDomain->markAsFailed();
+
+                return false;
+            }
+
             $tenantDomain->markAsVerified();
 
             return true;
@@ -44,6 +58,19 @@ final readonly class DomainVerificationService
                     $txtValue = $record['txt'];
                     // Check for full string (prefix=<token>) or just the token
                     if ($txtValue === $fullRecord || $txtValue === $tokenOnly) {
+                        // Check if another tenant has already verified this domain before marking as verified
+                        $existingVerified = TenantDomain::query()
+                            ->where('domain', $tenantDomain->domain)
+                            ->where('status', DomainStatus::VERIFIED)
+                            ->where('id', '!=', $tenantDomain->id)
+                            ->exists();
+
+                        if ($existingVerified) {
+                            $tenantDomain->markAsFailed();
+
+                            return false;
+                        }
+
                         $tenantDomain->markAsVerified();
 
                         return true;

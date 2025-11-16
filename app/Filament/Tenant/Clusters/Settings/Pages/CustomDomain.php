@@ -9,6 +9,7 @@ use App\Filament\Tenant\Clusters\Settings\SettingsCluster;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Services\DomainVerificationService;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -105,6 +106,23 @@ final class CustomDomain extends Page implements HasTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function (TenantDomain $record): void {
+                        // Check if another tenant has already verified this domain
+                        $existingVerified = TenantDomain::query()
+                            ->where('domain', $record->domain)
+                            ->where('status', DomainStatus::VERIFIED)
+                            ->where('id', '!=', $record->id)
+                            ->exists();
+
+                        if ($existingVerified) {
+                            Notification::make()
+                                ->title('Domain already verified')
+                                ->body('This domain has already been verified by another tenant. Only one tenant can verify a domain.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
                         $service = app(DomainVerificationService::class);
                         $verified = $service->verifyDomain($record);
 
@@ -184,11 +202,23 @@ final class CustomDomain extends Page implements HasTable
                             ->required()
                             ->rules([
                                 'regex:/^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/i',
+                                function (): Closure {
+                                    return function (string $attribute, mixed $value, Closure $fail): void {
+                                        $tenant = Filament::getTenant();
+                                        if (! $tenant instanceof Tenant) {
+                                            return;
+                                        }
+
+                                        $domain = str($value)->lower()->trim()->toString();
+                                        if ($tenant->domains()->where('domain', $domain)->exists()) {
+                                            $fail('This domain has already been added to your tenant profile.');
+                                        }
+                                    };
+                                },
                             ])
                             ->validationMessages([
                                 'regex' => 'Please enter a valid domain name (e.g., example.com)',
                             ])
-                            ->unique('tenant_domains', 'domain')
                             ->helperText('Enter your custom domain (e.g., example.com)'),
                     ])
                     ->action(function (array $data) use ($tenant): void {
@@ -265,7 +295,8 @@ final class CustomDomain extends Page implements HasTable
                             ->send();
                     })
                     ->slideOver()
-                    ->modalWidth(Width::Small),
+                    ->modalWidth(Width::Small)
+                    ->visible(fn (): bool => $tenant->domains()->count() < 4),
             ])
             ->emptyStateHeading('No domains added')
             ->emptyStateDescription('Add your first custom domain to get started.')

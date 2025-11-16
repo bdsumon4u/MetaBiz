@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * @property DomainStatus $status
@@ -56,6 +57,19 @@ final class TenantDomain extends Model
 
     public function markAsVerified(): void
     {
+        // Check if another tenant has already verified this domain
+        $existingVerified = self::query()
+            ->where('domain', $this->domain)
+            ->where('status', DomainStatus::VERIFIED)
+            ->where('id', '!=', $this->id)
+            ->exists();
+
+        if ($existingVerified) {
+            throw new RuntimeException(
+                "Domain '{$this->domain}' has already been verified by another tenant. Only one tenant can verify a domain."
+            );
+        }
+
         $this->update([
             'status' => DomainStatus::VERIFIED,
             'verified_at' => now(),
