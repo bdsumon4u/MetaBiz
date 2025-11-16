@@ -50,16 +50,12 @@ if (! function_exists('domain_verification_txt_prefix')) {
      */
     function domain_verification_txt_prefix(): string
     {
-        $appDomain = domain();
-        // Extract the main domain part (before first dot)
-        $mainDomain = str($appDomain)->before('.')->toString();
-        // Create a short prefix (max 10 chars, lowercase, alphanumeric only)
-        $prefix = str($mainDomain)
+        return str(domain())
+            ->beforeLast('.')
             ->lower()
             ->replaceMatches('/[^a-z0-9]/', '')
             ->limit(10)
+            ->prepend('_')
             ->toString();
-
-        return '_'.$prefix;
     }
 }
