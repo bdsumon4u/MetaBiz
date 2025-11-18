@@ -202,18 +202,16 @@ final class CustomDomain extends Page implements HasTable
                             ->required()
                             ->rules([
                                 'regex:/^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/i',
-                                function (): Closure {
-                                    return function (string $attribute, mixed $value, Closure $fail): void {
-                                        $tenant = Filament::getTenant();
-                                        if (! $tenant instanceof Tenant) {
-                                            return;
-                                        }
+                                fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                    $tenant = Filament::getTenant();
+                                    if (! $tenant instanceof Tenant) {
+                                        return;
+                                    }
 
-                                        $domain = str($value)->lower()->trim()->toString();
-                                        if ($tenant->domains()->where('domain', $domain)->exists()) {
-                                            $fail('This domain has already been added to your tenant profile.');
-                                        }
-                                    };
+                                    $domain = str($value)->lower()->trim()->toString();
+                                    if ($tenant->domains()->where('domain', $domain)->exists()) {
+                                        $fail('This domain has already been added to your tenant profile.');
+                                    }
                                 },
                             ])
                             ->validationMessages([

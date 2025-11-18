@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Channels\SMSChannel;
+use App\Contracts\Notifications\SMSNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
 
-final class OtpNotification extends Notification implements ShouldQueue
+final class OtpNotification extends Notification implements ShouldQueue, SMSNotification
 {
     use Queueable;
 
@@ -28,7 +30,7 @@ final class OtpNotification extends Notification implements ShouldQueue
     {
         return match ($this->type) {
             'email' => ['mail'],
-            'phone' => ['log'], // For SMS, log for now. You can integrate Twilio/Vonage later
+            'phone' => [SMSChannel::class],
             default => ['mail'],
         };
     }
@@ -49,7 +51,7 @@ final class OtpNotification extends Notification implements ShouldQueue
     /**
      * Get the log representation of the notification (for SMS in development).
      */
-    public function toLog(object $notifiable): void
+    public function toSMS(object $notifiable): void
     {
         Log::info('SMS OTP sent', [
             'to' => $notifiable->routeNotificationFor('sms'),

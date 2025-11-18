@@ -27,6 +27,27 @@ use Ysfkaya\FilamentPhoneInput\Forms\PhoneInput;
 
 final class TenantSchema
 {
+    private const RESERVED_SUBDOMAINS = [
+        'www',
+        'admin',
+        'user',
+        'api',
+        'app',
+        'tenant',
+        'filament',
+        'master',
+        'domain',
+        'test',
+        'localhost',
+        'main',
+        'manager',
+        'dashboard',
+        'panel',
+        'platform',
+        'central',
+        'manage',
+    ];
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -118,12 +139,7 @@ final class TenantSchema
                 $set('domain', Str::slug((string) $state));
             })
             ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                $reserved = [
-                    'www', 'admin', 'user', 'api', 'app', 'tenant', 'filament',
-                    'master', 'domain', 'test', 'localhost', 'main', 'manager',
-                    'dashboard', 'panel', 'platform', 'central', 'manage',
-                ];
-                if (in_array((string) $value, $reserved, true)) {
+                if (in_array((string) $value, self::RESERVED_SUBDOMAINS, true)) {
                     $fail('This subdomain is reserved. Please choose a different one.');
                 }
             })
@@ -156,199 +172,292 @@ final class TenantSchema
     private static function contactFields(): array
     {
         return [
-            // Email field - full width during registration, with OTP in edit mode
-            Grid::make(5)->schema([
-                TextInput::make('email')
-                    ->label('Tenant Email')
-                    ->placeholder('e.g., hello@acme.com')
-                    ->hint('Enter the primary email address for your tenant.')
-                    ->helperText(function (string $operation): ?string {
-                        if ($operation === Operation::Edit->value) {
-                            return null;
-                        }
+            self::emailFieldGroup(),
+            self::phoneFieldGroup(),
+        ];
+    }
 
-                        return 'You need to verify this email address later.';
-                    })
-                    ->email()
-                    ->required()
-                    ->unique(ignoreRecord: true)
-                    ->prefixIcon('heroicon-o-envelope')
-                    ->suffixAction(
-                        Action::make('send_email_otp')
-                            ->label('Send OTP')
-                            ->icon('heroicon-o-paper-airplane')
-                            ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedEmail())
-                            ->action(function (Set $set, Get $get): void {
-                                $email = $get('email');
-                                if (! $email) {
-                                    Notification::make()
-                                        ->title('Email required')
-                                        ->body('Please enter your email address first.')
-                                        ->danger()
-                                        ->send();
+    private static function emailFieldGroup(): Grid
+    {
+        return Grid::make(5)
+            ->schema([
+                self::emailField(),
+                self::emailOtpField(),
+            ])
+            ->columnSpanFull();
+    }
 
-                                    return;
-                                }
+    private static function emailField(): TextInput
+    {
+        return TextInput::make('email')
+            ->label('Tenant Email')
+            ->placeholder('e.g., hello@acme.com')
+            ->hint('Enter the primary email address for your tenant.')
+            ->helperText(function (string $operation): ?string {
+                if ($operation === Operation::Edit->value) {
+                    return null;
+                }
 
-                                $service = app(OtpService::class);
-                                $sessionId = session()->getId();
-                                $service->sendEmailOtp($email, $sessionId);
+                return 'You need to verify this email address later.';
+            })
+            ->email()
+            ->required()
+            ->unique(ignoreRecord: true)
+            ->prefixIcon('heroicon-o-envelope')
+            ->extraAttributes(fn (?Tenant $record): array => $record instanceof Tenant ? [
+                'x-on:keydown.enter.prevent' => '$wire.sendEmailOtp()',
+            ] : [])
+            ->columnSpan(fn (?Tenant $record): int => $record instanceof Tenant ? 3 : 5);
+    }
 
-                                Notification::make()
-                                    ->title('OTP sent')
-                                    ->body('A verification code has been sent to your email address.')
-                                    ->success()
-                                    ->send();
-                            })
-                    )
-                    ->extraAttributes(fn (?Tenant $record): array => $record instanceof Tenant ? [
-                        'x-on:keydown.enter.prevent' => '$wire.sendEmailOtp()',
-                    ] : [])
-                    ->columnSpan(fn (?Tenant $record): int => $record instanceof Tenant ? 3 : 5),
-                TextInput::make('email_otp')
-                    ->label('Email OTP')
-                    ->placeholder('Enter 6-digit code')
-                    ->length(6)
-                    ->visibleJs(function (?Tenant $record) {
-                        if (! $record) {
-                            return 'false';
-                        }
-
-                        if (! $record->hasVerifiedEmail()) {
-                            return 'true';
-                        }
-
-                        return "!!\$get('email') && \$get('email') !== '{$record->email}'";
-                    })
-                    ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedEmail())
-                    ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
-                        // Required if tenant is older than 1 month and not verified
-                        if ($record && $record->isOlderThanOneMonth() && ! $record->hasVerifiedEmail() && blank($value)) {
-                            $fail('Email verification is required for tenants older than 1 month.');
-
-                            return;
-                        }
-
-                        // Only validate if OTP is provided
-                        if (blank($value)) {
-                            return;
-                        }
-
+    private static function emailOtpField(): TextInput
+    {
+        return TextInput::make('email_otp')
+            ->label('Email OTP')
+            ->placeholder('Enter 6-digit code')
+            ->length(6)
+            ->prefixAction(
+                Action::make('send_email_otp')
+                    ->label('Send OTP')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->action(function (Set $set, Get $get): void {
                         $email = $get('email');
-                        $sessionId = session()->getId();
-
                         if (! $email) {
-                            $fail('Email address is required.');
+                            Notification::make()
+                                ->title('Email required')
+                                ->body('Please enter your email address first.')
+                                ->danger()
+                                ->send();
 
                             return;
                         }
 
                         $service = app(OtpService::class);
-                        if (! $service->verifyOtp($email, 'email', (string) $value, $sessionId)) {
-                            $fail('Invalid or expired verification code. Please click "Send OTP" to receive a new code.');
-                        }
+                        $sessionId = session()->getId();
+                        $service->sendEmailOtp($email, $sessionId);
+
+                        Notification::make()
+                            ->title('OTP sent')
+                            ->body('A verification code has been sent to your email address.')
+                            ->success()
+                            ->send();
                     })
-                    ->columnSpan(2),
-            ])
-                ->columnSpanFull(),
-            // Phone field - full width during registration, with OTP in edit mode
-            Grid::make(5)->schema([
-                PhoneInput::make('phone')
-                    ->label('Tenant Phone')
-                    ->placeholder('01812-345678')
-                    ->hint('Enter the primary phone number for your tenant.')
-                    ->helperText(function (string $operation): ?string {
-                        if ($operation === Operation::Edit->value) {
-                            return null;
+            )
+            ->suffixAction(
+                Action::make('verify_email_otp')
+                    ->label('Verify OTP')
+                    ->icon('heroicon-o-check-circle')
+                    ->action(function (Set $set, Get $get, ?Tenant $record): void {
+                        if (! $record instanceof Tenant) {
+                            return;
                         }
 
-                        return 'You need to verify this phone number later.';
-                    })
-                    ->required()
-                    // ->disallowDropdown()
-                    ->defaultCountry('BD')
-                    ->initialCountry('BD')
-                    ->unique(ignoreRecord: true)
-                    ->prefixIcon('heroicon-o-phone')
-                    ->suffixAction(
-                        Action::make('send_phone_otp')
-                            ->label('Send OTP')
-                            ->icon('heroicon-o-paper-airplane')
-                            ->visible(fn (?Tenant $record): bool => $record instanceof Tenant && ! $record->hasVerifiedPhone())
-                            ->action(function (Set $set, Get $get): void {
-                                $phone = $get('phone');
-                                if (! $phone) {
-                                    Notification::make()
-                                        ->title('Phone required')
-                                        ->body('Please enter your phone number first.')
-                                        ->danger()
-                                        ->send();
-
-                                    return;
-                                }
-
-                                $service = app(OtpService::class);
-                                $sessionId = session()->getId();
-                                $service->sendPhoneOtp($phone, $sessionId);
-
-                                Notification::make()
-                                    ->title('OTP sent')
-                                    ->body('A verification code has been sent to your phone number.')
-                                    ->success()
-                                    ->send();
-                            })
-                    )
-                    ->extraAttributes(fn (?Tenant $record): array => $record instanceof Tenant ? [
-                        'x-on:keydown.enter.prevent' => '$wire.sendPhoneOtp()',
-                    ] : [])
-                    ->columnSpan(fn (?Tenant $record): int => $record instanceof Tenant ? 3 : 5),
-                TextInput::make('phone_otp')
-                    ->label('Phone OTP')
-                    ->placeholder('Enter 6-digit code')
-                    ->length(6)
-                    ->visibleJs(function (?Tenant $record) {
-                        if (! $record) {
-                            return 'false';
-                        }
-
-                        if (! $record->hasVerifiedPhone()) {
-                            return 'true';
-                        }
-
-                        return "!!\$get('phone') && \$get('phone') !== '{$record->phone}'";
-                    })
-                    ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedPhone())
-                    ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
-                        // Required if tenant is older than 1 month and not verified
-                        if ($record && $record->isOlderThanOneMonth() && ! $record->hasVerifiedPhone() && blank($value)) {
-                            $fail('Phone verification is required for tenants older than 1 month.');
+                        $verified = app(OtpService::class)->verifyOtp($get('email'), 'email', $get('email_otp'), session()->getId());
+                        if (! $verified) {
+                            Notification::make()
+                                ->title('Invalid OTP')
+                                ->body('The verification code is invalid or expired.')
+                                ->danger()
+                                ->send();
 
                             return;
                         }
 
-                        // Only validate if OTP is provided
-                        if (blank($value)) {
+                        $record->update([
+                            'email' => $get('email'),
+                            'email_verified_at' => now(),
+                        ]);
+
+                        Notification::make()
+                            ->title('Email verified')
+                            ->body('Your email address has been verified.')
+                            ->success()
+                            ->send();
+                    })
+            )
+            ->visibleJs(function (?Tenant $record): string {
+                if (! $record instanceof Tenant) {
+                    return 'false';
+                }
+
+                if (! $record->hasVerifiedEmail()) {
+                    return 'true';
+                }
+
+                return "!!\$get('email') && \$get('email') !== '{$record->email}'";
+            })
+            ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedEmail())
+            ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+                // Required if tenant is older than 1 month and not verified
+                if ($record && $record->isOlderThanOneMonth() && ! $record->hasVerifiedEmail() && blank($value)) {
+                    $fail('Email verification is required for tenants older than 1 month.');
+
+                    return;
+                }
+
+                // Only validate if OTP is provided
+                if (blank($value)) {
+                    return;
+                }
+
+                $email = $get('email');
+                $sessionId = session()->getId();
+
+                if (! $email) {
+                    $fail('Email address is required.');
+
+                    return;
+                }
+
+                $service = app(OtpService::class);
+                if (! $service->verifyOtp($email, 'email', (string) $value, $sessionId)) {
+                    $fail('Invalid or expired verification code. Please click "Send OTP" to receive a new code.');
+                }
+            })
+            ->columnSpan(2);
+    }
+
+    private static function phoneFieldGroup(): Grid
+    {
+        return Grid::make(5)
+            ->schema([
+                self::phoneField(),
+                self::phoneOtpField(),
+            ])
+            ->columnSpanFull();
+    }
+
+    private static function phoneField(): PhoneInput
+    {
+        return PhoneInput::make('phone')
+            ->label('Tenant Phone')
+            ->placeholder('01812-345678')
+            ->hint('Enter the primary phone number for your tenant.')
+            ->helperText(function (string $operation): ?string {
+                if ($operation === Operation::Edit->value) {
+                    return null;
+                }
+
+                return 'You need to verify this phone number later.';
+            })
+            ->required()
+            ->defaultCountry('BD')
+            ->initialCountry('BD')
+            ->unique(ignoreRecord: true)
+            ->prefixIcon('heroicon-o-phone')
+            ->extraAttributes(fn (?Tenant $record): array => $record instanceof Tenant ? [
+                'x-on:keydown.enter.prevent' => '$wire.sendPhoneOtp()',
+            ] : [])
+            ->columnSpan(fn (?Tenant $record): int => $record instanceof Tenant ? 3 : 5);
+    }
+
+    private static function phoneOtpField(): TextInput
+    {
+        return TextInput::make('phone_otp')
+            ->label('Phone OTP')
+            ->placeholder('Enter 6-digit code')
+            ->length(6)
+            ->prefixAction(
+                Action::make('send_phone_otp')
+                    ->label('Send OTP')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->action(function (Set $set, Get $get): void {
+                        $phone = $get('phone');
+                        if (! $phone) {
+                            Notification::make()
+                                ->title('Phone required')
+                                ->body('Please enter your phone number first.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        $service = app(OtpService::class);
+                        $sessionId = session()->getId();
+                        $service->sendPhoneOtp($phone, $sessionId);
+
+                        Notification::make()
+                            ->title('OTP sent')
+                            ->body('A verification code has been sent to your phone number.')
+                            ->success()
+                            ->send();
+                    })
+            )
+            ->suffixAction(
+                Action::make('verify_phone_otp')
+                    ->label('Verify OTP')
+                    ->icon('heroicon-o-check-circle')
+                    ->action(function (Set $set, Get $get, ?Tenant $record): void {
+                        if (! $record instanceof Tenant) {
                             return;
                         }
 
                         $phone = $get('phone');
-                        $sessionId = session()->getId();
-
-                        if (! $phone) {
-                            $fail('Phone number is required.');
+                        $service = app(OtpService::class);
+                        $verified = $service->verifyOtp($get('phone'), 'phone', $get('phone_otp'), session()->getId());
+                        if (! $verified) {
+                            Notification::make()
+                                ->title('Invalid OTP')
+                                ->body('The verification code is invalid or expired.')
+                                ->danger()
+                                ->send();
 
                             return;
                         }
 
-                        $service = app(OtpService::class);
-                        if (! $service->verifyOtp($phone, 'phone', (string) $value, $sessionId)) {
-                            $fail('Invalid or expired verification code. Please click "Send OTP" to receive a new code.');
-                        }
+                        $record->update([
+                            'phone' => $get('phone'),
+                            'phone_verified_at' => now(),
+                        ]);
+
+                        Notification::make()
+                            ->title('Phone verified')
+                            ->body('Your phone number has been verified.')
+                            ->success()
+                            ->send();
                     })
-                    ->columnSpan(2),
-            ])
-                ->columnSpanFull(),
-        ];
+            )
+            ->visibleJs(function (?Tenant $record): string {
+                if (! $record instanceof Tenant) {
+                    return 'false';
+                }
+
+                if (! $record->hasVerifiedPhone()) {
+                    return 'true';
+                }
+
+                return "!!\$get('phone') && \$get('phone') !== '{$record->phone}'";
+            })
+            ->required(fn (?Tenant $record): bool => $record instanceof Tenant && $record->isOlderThanOneMonth() && ! $record->hasVerifiedPhone())
+            ->rule(fn (Get $get, ?Tenant $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+                // Required if tenant is older than 1 month and not verified
+                if ($record && $record->isOlderThanOneMonth() && ! $record->hasVerifiedPhone() && blank($value)) {
+                    $fail('Phone verification is required for tenants older than 1 month.');
+
+                    return;
+                }
+
+                // Only validate if OTP is provided
+                if (blank($value)) {
+                    return;
+                }
+
+                $phone = $get('phone');
+                $sessionId = session()->getId();
+
+                if (! $phone) {
+                    $fail('Phone number is required.');
+
+                    return;
+                }
+
+                $service = app(OtpService::class);
+                if (! $service->verifyOtp($phone, 'phone', (string) $value, $sessionId)) {
+                    $fail('Invalid or expired verification code. Please click "Send OTP" to receive a new code.');
+                }
+            })
+            ->columnSpan(2);
     }
 
     private static function aboutField(): RichEditor
