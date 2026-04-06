@@ -27,9 +27,9 @@ final class ListBusinessManagers extends ListRecords
                     BusinessManagerForm::detailsTab(),
                     BusinessManagerForm::importTab(),
                 ])
-                ->action(function (array $data) {
-                    DB::transaction(function () use ($data) {
-                        $businessManager = static::getResource()::getModel()::create([
+                ->action(function (array $data): void {
+                    DB::transaction(function () use ($data): void {
+                        $businessManager = self::getResource()::getModel()::create([
                             'bm_id' => $data['bm_id'],
                             'name' => $data['name'],
                             'access_token' => $data['access_token'],

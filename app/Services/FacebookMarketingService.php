@@ -922,17 +922,15 @@ final readonly class FacebookMarketingService
 
         $data = $response->getContent()['data'] ?? [];
 
-        return collect($data)->map(static function (array $business): array {
-            return [
-                'bm_id' => (string) ($business['id'] ?? ''),
-                'name' => (string) ($business['name'] ?? ''),
-                'created_time' => $business['created_time'] ?? null,
-                'timezone_id' => $business['timezone_id'] ?? null,
-                'primary_page' => $business['primary_page'] ?? null,
-                'is_hidden' => $business['is_hidden'] ?? null,
-                'link' => $business['link'] ?? null,
-            ];
-        })->filter(static fn (array $business): bool => $business['bm_id'] !== '')->values();
+        return collect($data)->map(static fn (array $business): array => [
+            'bm_id' => (string) ($business['id'] ?? ''),
+            'name' => (string) ($business['name'] ?? ''),
+            'created_time' => $business['created_time'] ?? null,
+            'timezone_id' => $business['timezone_id'] ?? null,
+            'primary_page' => $business['primary_page'] ?? null,
+            'is_hidden' => $business['is_hidden'] ?? null,
+            'link' => $business['link'] ?? null,
+        ])->filter(static fn (array $business): bool => $business['bm_id'] !== '')->values();
     }
 
     private function isUnsupportedOwnedBusinessesEdgeError(Exception $exception): bool

@@ -17,6 +17,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 final class BusinessManagerForm
@@ -57,7 +58,7 @@ final class BusinessManagerForm
                 ->required()
                 ->rows(3),
         ])
-            ->afterValidation(function (Get $get, Set $set) {
+            ->afterValidation(function (Get $get, Set $set): void {
                 try {
                     $data = FacebookMarketingService::create($get('access_token'))
                         ->getBusinessManagerDetails($get('bm_id'));
@@ -86,13 +87,13 @@ final class BusinessManagerForm
             Textarea::make('description')
                 ->columnSpanFull(),
         ])
-            ->afterValidation(function (Get $get, Set $set) {
+            ->afterValidation(function (Get $get, Set $set): void {
                 try {
                     $allAdAccounts = FacebookMarketingService::create($get('access_token'))
                         ->getBusinessManagerAdAccounts($get('bm_id'));
 
                     $existingActIds = AdAccount::query()
-                        ->whereHas('businessManager', function ($query) use ($get): void {
+                        ->whereHas('businessManager', function (Builder $query) use ($get): void {
                             $query->where('bm_id', $get('bm_id'));
                         })
                         ->pluck('act_id')

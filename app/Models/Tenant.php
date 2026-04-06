@@ -180,7 +180,6 @@ final class Tenant extends Model implements HasAvatar
     //     // restore session team_id to package instance using temporary value stored above
     //     setPermissionsTeamId($session_team_id);
     // }
-
     // private function getSuperAdminRole(): Role
     // {
     //     return tap(Utils::getRoleModel()::firstOrCreate(
@@ -193,12 +192,17 @@ final class Tenant extends Model implements HasAvatar
     //         Utils::getPermissionModel()::where('guard_name', Utils::getFilamentAuthGuard())->pluck('id')->toArray()
     //     ));
     // }
-
+    /**
+     * @return HasMany<BusinessManager, $this>
+     */
     public function businessManagers(): HasMany
     {
         return $this->hasMany(BusinessManager::class);
     }
 
+    /**
+     * @return HasMany<AdAccount, $this>
+     */
     public function adAccounts(): HasMany
     {
         return $this->hasMany(AdAccount::class);

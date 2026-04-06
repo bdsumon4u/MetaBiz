@@ -57,7 +57,7 @@ final class BusinessManagersTable
                     EditAction::make(),
                     Action::make('sync')
                         ->icon(Heroicon::OutlinedArrowPath)
-                        ->action(function (BusinessManager $record) {
+                        ->action(function (BusinessManager $record): void {
                             try {
                                 $service = FacebookMarketingService::create($record->access_token);
                                 $adAccounts = $service->getBusinessManagerAdAccounts($record->bm_id);

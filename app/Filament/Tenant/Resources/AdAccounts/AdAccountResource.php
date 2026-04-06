@@ -6,7 +6,6 @@ namespace App\Filament\Tenant\Resources\AdAccounts;
 
 use App\Filament\Tenant\Resources\AdAccounts\Pages\CreateAdAccount;
 use App\Filament\Tenant\Resources\AdAccounts\Pages\EditAdAccount;
-use App\Filament\Tenant\Resources\AdAccounts\Pages\ImportAdAccounts;
 use App\Filament\Tenant\Resources\AdAccounts\Pages\ListAdAccounts;
 use App\Filament\Tenant\Resources\AdAccounts\Pages\ViewAdAccount;
 use App\Filament\Tenant\Resources\AdAccounts\Schemas\AdAccountForm;
@@ -54,7 +53,6 @@ final class AdAccountResource extends Resource
         return [
             'index' => ListAdAccounts::route('/'),
             // 'create' => CreateAdAccount::route('/create'),
-            'import' => ImportAdAccounts::route('/import'),
             'view' => ViewAdAccount::route('/{record}'),
             'edit' => EditAdAccount::route('/{record}/edit'),
         ];

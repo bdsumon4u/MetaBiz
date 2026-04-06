@@ -6,7 +6,6 @@ namespace App\Enums;
 
 use Filament\Support\Contracts\HasDescription;
 use Filament\Support\Contracts\HasLabel;
-use Illuminate\Contracts\Support\Htmlable;
 
 enum AdAccountDisableReason: int implements HasDescription, HasLabel
 {
@@ -27,7 +26,7 @@ enum AdAccountDisableReason: int implements HasDescription, HasLabel
     case CTX_THREAD_REVIEW = 14;
     case COMPROMISED_AD_ACCOUNT = 15;
 
-    public function getLabel(): string|Htmlable|null
+    public function getLabel(): string
     {
         return match ($this) {
             self::NONE => 'none',
@@ -49,7 +48,7 @@ enum AdAccountDisableReason: int implements HasDescription, HasLabel
         };
     }
 
-    public function getDescription(): string|Htmlable|null
+    public function getDescription(): string
     {
         return match ($this) {
             self::NONE => 'None',

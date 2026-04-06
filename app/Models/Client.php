@@ -135,6 +135,9 @@ final class Client extends Authenticatable implements FilamentUser, HasAppAuthen
         return $panel->getId() === 'client';
     }
 
+    /**
+     * @return HasMany<AdAccount, $this>
+     */
     public function adAccounts(): HasMany
     {
         return $this->hasMany(AdAccount::class);

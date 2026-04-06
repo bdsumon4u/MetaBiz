@@ -36,6 +36,7 @@ enum BusinessManagerStatus: string
     public function getLabel(): string
     {
         return match ($this) {
+            self::NONE => 'None',
             self::ACTIVE => 'Active',
             self::INACTIVE => 'Inactive',
             self::SUSPENDED => 'Suspended',
@@ -49,6 +50,7 @@ enum BusinessManagerStatus: string
     public function getIcon(): string
     {
         return match ($this) {
+            self::NONE => 'heroicon-o-question-mark-circle',
             self::ACTIVE => 'heroicon-o-building-office-2',
             self::INACTIVE => 'heroicon-o-pause-circle',
             self::SUSPENDED => 'heroicon-o-x-circle',
@@ -62,6 +64,7 @@ enum BusinessManagerStatus: string
     public function getColor(): string
     {
         return match ($this) {
+            self::NONE => 'gray',
             self::ACTIVE => 'success',
             self::INACTIVE => 'gray',
             self::SUSPENDED => 'danger',
@@ -75,6 +78,7 @@ enum BusinessManagerStatus: string
     public function getDescription(): string
     {
         return match ($this) {
+            self::NONE => 'Business Manager status is unknown',
             self::ACTIVE => 'Business Manager is active and fully operational',
             self::INACTIVE => 'Business Manager is inactive but can be reactivated',
             self::SUSPENDED => 'Business Manager is suspended due to policy violations',

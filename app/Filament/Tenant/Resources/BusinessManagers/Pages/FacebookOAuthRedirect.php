@@ -7,6 +7,7 @@ namespace App\Filament\Tenant\Resources\BusinessManagers\Pages;
 use App\Filament\Tenant\Resources\BusinessManagers\BusinessManagerResource;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\Page;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -14,7 +15,7 @@ final class FacebookOAuthRedirect extends Page
 {
     protected static string $resource = BusinessManagerResource::class;
 
-    public function mount()
+    public function mount(): RedirectResponse
     {
         $appId = (string) config('services.facebook.app_id');
         $redirectUri = route('facebook.oauth.callback');

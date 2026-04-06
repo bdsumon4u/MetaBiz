@@ -15,54 +15,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 final class FacebookBusinessManagerOAuthController
 {
-    public function redirect(Request $request): RedirectResponse
-    {
-        dd(Filament::getTenant());
-        $appId = (string) config('services.facebook.app_id');
-        $redirectUri = route('facebook.oauth.callback');
-
-        if ($appId === '') {
-            return redirect()->route(ListBusinessManagers::getUrl())
-                ->with('facebook_oauth_error', 'Facebook App ID is not configured.');
-        }
-
-        $state = Str::random(40);
-        $request->session()->put('facebook_oauth_state', $state);
-        Cache::put($this->cacheKeyForState($state), true, now()->addMinutes(10));
-
-        $scopes = array_values(array_filter(array_map(
-            static fn (mixed $scope): string => mb_trim((string) $scope),
-            (array) config('services.facebook.oauth_scopes', ['business_management', 'ads_management'])
-        )));
-
-        $query = http_build_query([
-            'client_id' => $appId,
-            'redirect_uri' => $redirectUri,
-            'scope' => implode(',', $scopes),
-            'response_type' => 'code',
-            'state' => $state,
-        ]);
-
-        return redirect()->away("https://www.facebook.com/v21.0/dialog/oauth?{$query}");
-    }
-
-    public function callback(Request $request): RedirectResponse
+    public function __invoke(Request $request): RedirectResponse
     {
         $expectedState = (string) $request->session()->pull('facebook_oauth_state', '');
         $providedState = (string) $request->query('state', '');
         $hasValidSessionState = $expectedState !== '' && hash_equals($expectedState, $providedState);
         $cachedState = $this->consumeCachedOAuthState($providedState);
 
-        if (! $hasValidSessionState && ! $cachedState) {
+        if (! $hasValidSessionState && $cachedState === []) {
             return redirect()->route('facebook.oauth.error')
                 ->with('facebook_oauth_error', 'Invalid OAuth state. Please try connecting again.');
         }
 
-        $tenant = Tenant::find($cachedState['tenant_id'] ?? null);
+        $tenant = Tenant::query()->find($cachedState['tenant_id'] ?? null);
         Filament::setCurrentPanel($cachedState['panel_id'] ?? null);
         Filament::setTenant($tenant);
         $returnUrl = ListBusinessManagers::getUrl(tenant: $tenant);
@@ -122,11 +90,6 @@ final class FacebookBusinessManagerOAuthController
 
             return redirect($returnUrl)->with('facebook_oauth_error', $exception->getMessage());
         }
-    }
-
-    public function error(Request $request)
-    {
-        dd($request->all());
     }
 
     /**
