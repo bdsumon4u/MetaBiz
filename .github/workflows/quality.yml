@@ -23,7 +23,7 @@ jobs:
 
     steps:
       - name: 👀 Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.head_ref }}
 
@@ -48,7 +48,7 @@ jobs:
         run: composer test:quick
 
       - name: 📝 Commit Changes
-        uses: stefanzweifel/git-auto-commit-action@v6
+        uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "fix: apply code quality improvements and dependency updates"
           file_pattern: |
