@@ -6,6 +6,7 @@ namespace App\Filament\Tenant\Resources\BusinessManagers;
 
 use App\Filament\Tenant\Resources\BusinessManagers\Pages\CreateBusinessManager;
 use App\Filament\Tenant\Resources\BusinessManagers\Pages\EditBusinessManager;
+use App\Filament\Tenant\Resources\BusinessManagers\Pages\FacebookOAuthRedirect;
 use App\Filament\Tenant\Resources\BusinessManagers\Pages\ListBusinessManagers;
 use App\Filament\Tenant\Resources\BusinessManagers\Pages\ViewBusinessManager;
 use App\Filament\Tenant\Resources\BusinessManagers\Schemas\BusinessManagerForm;
@@ -52,7 +53,8 @@ final class BusinessManagerResource extends Resource
     {
         return [
             'index' => ListBusinessManagers::route('/'),
-            'create' => CreateBusinessManager::route('/create'),
+            // 'create' => CreateBusinessManager::route('/create'),
+            'oauth' => FacebookOAuthRedirect::route('/oauth'),
             'view' => ViewBusinessManager::route('/{record}'),
             'edit' => EditBusinessManager::route('/{record}/edit'),
         ];

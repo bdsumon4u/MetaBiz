@@ -47,7 +47,6 @@ final class AdAccount extends Model
         'description',
         'disable_reason',
         'synced_at',
-        'last_sync_at',
     ];
 
     /**
@@ -77,6 +76,11 @@ final class AdAccount extends Model
         );
     }
 
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
     protected function casts(): array
     {
         return [
@@ -98,7 +102,6 @@ final class AdAccount extends Model
             'card_expiry' => 'date',
             'disable_reason' => 'array',
             'synced_at' => 'datetime',
-            'last_sync_at' => 'datetime',
             'status' => AdAccountStatus::class,
         ];
     }

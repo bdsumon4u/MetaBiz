@@ -30,6 +30,7 @@ final class BusinessManager extends Model
     ];
 
     protected $casts = [
+        'access_token' => 'encrypted',
         'balance' => 'integer',
         'synced_at' => 'datetime',
     ];
@@ -66,9 +67,9 @@ final class BusinessManager extends Model
     {
         return new HtmlString(
             Blade::render('
-                <a-x class="hover:underline flex items-center gap-1" href="https://business.facebook.com/settings/business/'.$this->bm_id.'?business_id='.$this->bm_id.'" target="_blank" rel="noopener noreferrer">
+                <a class="hover:underline flex items-center gap-1" href="https://business.facebook.com/settings/business/'.$this->bm_id.'?business_id='.$this->bm_id.'" target="_blank" rel="noopener noreferrer">
                     '.$this->bm_id.'<x-heroicon-s-arrow-top-right-on-square class="h-4 w-4 text-blue-600" />
-                </a-x>
+                </a>
             ')
         );
     }

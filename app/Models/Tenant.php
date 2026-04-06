@@ -169,23 +169,6 @@ final class Tenant extends Model implements HasAvatar
         return $this->hasVerifiedEmail() && $this->hasVerifiedPhone();
     }
 
-    protected static function booted(): void
-    {
-        self::creating(function (Tenant $tenant): void {
-            $tenant->ulid = mb_strtolower((string) Str::ulid());
-        });
-    }
-
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-            'phone_verified_at' => 'datetime',
-            'social' => 'array',
-            'ulid' => UlidBinaryCast::class,
-        ];
-    }
-
     // public function giveSuperAdminRoleTo(User $user)
     // {
     //     // temporary: get session team_id for restore at end
@@ -210,4 +193,31 @@ final class Tenant extends Model implements HasAvatar
     //         Utils::getPermissionModel()::where('guard_name', Utils::getFilamentAuthGuard())->pluck('id')->toArray()
     //     ));
     // }
+
+    public function businessManagers(): HasMany
+    {
+        return $this->hasMany(BusinessManager::class);
+    }
+
+    public function adAccounts(): HasMany
+    {
+        return $this->hasMany(AdAccount::class);
+    }
+
+    protected static function booted(): void
+    {
+        self::creating(function (Tenant $tenant): void {
+            $tenant->ulid = mb_strtolower((string) Str::ulid());
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
+            'social' => 'array',
+            'ulid' => UlidBinaryCast::class,
+        ];
+    }
 }

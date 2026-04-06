@@ -13,12 +13,12 @@ final class BusinessManagerInfolist
     {
         return $schema
             ->components([
-                TextEntry::make('tenant_id')
-                    ->numeric(),
-                TextEntry::make('client_id')
-                    ->numeric(),
-                TextEntry::make('bm_id'),
-                TextEntry::make('ad_account_name_prefix'),
+                TextEntry::make('client.name')
+                    ->label('Client'),
+                TextEntry::make('bm_id')
+                    ->label('BM ID'),
+                TextEntry::make('ad_account_name_prefix')
+                    ->label('AD Account Prefix'),
                 TextEntry::make('name'),
                 TextEntry::make('status'),
                 TextEntry::make('currency'),

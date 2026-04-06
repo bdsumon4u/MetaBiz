@@ -14,6 +14,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
@@ -132,6 +133,11 @@ final class Client extends Authenticatable implements FilamentUser, HasAppAuthen
     public function canAccessPanel(Panel $panel): bool
     {
         return $panel->getId() === 'client';
+    }
+
+    public function adAccounts(): HasMany
+    {
+        return $this->hasMany(AdAccount::class);
     }
 
     /**

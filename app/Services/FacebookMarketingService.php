@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\AdAccountDisableReason;
 use App\Enums\AdAccountStatus;
 use App\Models\AdAccount;
 use Exception;
@@ -50,19 +51,22 @@ final readonly class FacebookMarketingService
         AdAccountFields::BALANCE,
     ];
 
-    private string $accessToken;
-
     private string $appId;
 
     private string $appSecret;
 
-    public function __construct()
-    {
+    public function __construct(
+        private string $accessToken,
+    ) {
         $this->appId = config('services.facebook.app_id');
         $this->appSecret = config('services.facebook.app_secret');
-        $this->accessToken = config('services.facebook.access_token');
 
         $this->initializeApi();
+    }
+
+    public static function create(string $accessToken): self
+    {
+        return new self($accessToken);
     }
 
     /**
@@ -234,6 +238,7 @@ final readonly class FacebookMarketingService
                 'ad_account_id' => $adAccountId,
                 'ad_account_name' => $updatedData['ad_account_name'],
                 'spend_limit' => $updatedData['spend_limit'],
+                'balance' => $updatedData['balance'],
                 'currency' => $updatedData['currency'],
                 'updated_at' => now()->toISOString(),
             ];
@@ -378,7 +383,7 @@ final readonly class FacebookMarketingService
 
             $accounts = [];
             foreach ($adAccounts as $adAccount) {
-                $accountData = $this->transformAdAccountData($adAccount, $businessManagerId);
+                $accountData = $this->transformAdAccountData($adAccount);
                 $accounts[] = array_merge($accountData, $this->getSpendingInsights($adAccount->{AdAccountFields::ID}));
             }
 
@@ -437,7 +442,7 @@ final readonly class FacebookMarketingService
 
             $accounts = [];
             foreach ($adAccounts as $adAccount) {
-                $accounts[] = $this->transformAdAccountData($adAccount, $businessManagerId);
+                $accounts[] = $this->transformAdAccountData($adAccount);
             }
 
             return [
@@ -505,7 +510,6 @@ final readonly class FacebookMarketingService
                     'error_code' => $errorCode,
                     'solution' => $this->getPermissionSolution(),
                     'required_permissions' => ['business_management', 'ads_management', 'pages_show_list'],
-                    'oauth_url' => $this->generateOAuthUrl(),
                 ];
             }
 
@@ -517,7 +521,6 @@ final readonly class FacebookMarketingService
                     'error_code' => $errorCode,
                     'solution' => $this->getPermissionSolution(),
                     'required_permissions' => ['business_management', 'ads_management', 'pages_show_list'],
-                    'oauth_url' => $this->generateOAuthUrl(),
                 ];
             }
 
@@ -568,7 +571,7 @@ final readonly class FacebookMarketingService
                             'currency' => $adAccountData['currency'],
                             'timezone' => $adAccountData['timezone'],
                             'spend_limit' => $adAccountData['spend_limit'],
-                            'last_sync_at' => now(),
+                            'synced_at' => now(),
                         ]);
 
                         $existingAccounts[] = $existingAccount->id;
@@ -586,7 +589,7 @@ final readonly class FacebookMarketingService
                             'currency' => $adAccountData['currency'],
                             'timezone' => $adAccountData['timezone'],
                             'description' => $adAccountData['disable_reason_description'] ?? null,
-                            'last_sync_at' => now(),
+                            'synced_at' => now(),
                         ]);
 
                         $newAccounts[] = $newAccount->id;
@@ -713,6 +716,8 @@ final readonly class FacebookMarketingService
                 'name',
                 'created_time',
                 'timezone_id',
+                'verification_status',
+                'block_offline_analytics',
             ]);
 
             return [
@@ -720,6 +725,8 @@ final readonly class FacebookMarketingService
                 'name' => $businessData->{'name'},
                 'created_time' => $businessData->{'created_time'},
                 'timezone_id' => $businessData->{'timezone_id'},
+                'verification_status' => $businessData->{'verification_status'},
+                'block_offline_analytics' => $businessData->{'block_offline_analytics'},
             ];
         } catch (Exception $e) {
             Log::error("Failed to get business manager details for {$businessManagerId}: ".$e->getMessage());
@@ -730,43 +737,10 @@ final readonly class FacebookMarketingService
     /**
      * Get all business managers accessible to the current user
      */
-    public function getAccessibleBusinessManagers(?string $accessToken = null): Collection
+    public function getAccessibleBusinessManagers(): Collection
     {
         try {
-            // Use provided access token or default one
-            $token = $accessToken ?? $this->accessToken;
-
-            // Initialize API with the access token
-            Api::init($this->appId, $this->appSecret, $token);
-
-            // Get the current user to access their businesses
-            $user = new \FacebookAds\Object\User('me');
-
-            $businesses = $user->getBusinesses([
-                'id',
-                'name',
-                'created_time',
-                'timezone_id',
-                'primary_page',
-                'is_hidden',
-                'link',
-            ]);
-
-            $businessManagers = collect();
-
-            foreach ($businesses as $business) {
-                $businessManagers->push([
-                    'bm_id' => $business->{'id'},
-                    'name' => $business->{'name'},
-                    'created_time' => $business->{'created_time'},
-                    'timezone_id' => $business->{'timezone_id'},
-                    'primary_page' => $business->{'primary_page'},
-                    'is_hidden' => $business->{'is_hidden'},
-                    'link' => $business->{'link'},
-                ]);
-            }
-
-            return $businessManagers;
+            return $this->fetchBusinessManagersFromEdge('/me/businesses');
         } catch (Exception $e) {
             Log::error('Failed to get accessible business managers: '.$e->getMessage());
             throw new Exception('Failed to get accessible business managers: '.$e->getMessage(), $e->getCode(), $e);
@@ -776,45 +750,23 @@ final readonly class FacebookMarketingService
     /**
      * Get business managers owned by the current user
      */
-    public function getOwnedBusinessManagers(?string $accessToken = null): Collection
+    public function getOwnedBusinessManagers(): Collection
     {
         try {
-            // Use provided access token or default one
-            $token = $accessToken ?? $this->accessToken;
+            $ownedBusinesses = $this->fetchBusinessManagersFromEdge('/me/owned_businesses');
 
-            // Initialize API with the access token
-            Api::init($this->appId, $this->appSecret, $token);
+            return $ownedBusinesses->map(function (array $business): array {
+                $business['ownership'] = 'owned';
 
-            // Get the current user to access their owned businesses
-            $user = new \FacebookAds\Object\User('me');
+                return $business;
+            })->values();
+        } catch (Exception $e) {
+            if ($this->isUnsupportedOwnedBusinessesEdgeError($e)) {
+                Log::warning('Facebook owned_businesses edge is unavailable for this token/app. Falling back to accessible businesses only.');
 
-            $businesses = $user->getBusinesses([
-                'id',
-                'name',
-                'created_time',
-                'timezone_id',
-                'primary_page',
-                'is_hidden',
-                'link',
-            ]);
-
-            $businessManagers = collect();
-
-            foreach ($businesses as $business) {
-                $businessManagers->push([
-                    'bm_id' => $business->{'id'},
-                    'name' => $business->{'name'},
-                    'created_time' => $business->{'created_time'},
-                    'timezone_id' => $business->{'timezone_id'},
-                    'primary_page' => $business->{'primary_page'},
-                    'is_hidden' => $business->{'is_hidden'},
-                    'link' => $business->{'link'},
-                    'ownership' => 'owned',
-                ]);
+                return collect();
             }
 
-            return $businessManagers;
-        } catch (Exception $e) {
             Log::error('Failed to get owned business managers: '.$e->getMessage());
             throw new Exception('Failed to get owned business managers: '.$e->getMessage(), $e->getCode(), $e);
         }
@@ -823,12 +775,12 @@ final readonly class FacebookMarketingService
     /**
      * Get all business managers (both owned and accessible) with their permissions
      */
-    public function getAllBusinessManagers(?string $accessToken = null): array
+    public function getAllBusinessManagers(): array
     {
         try {
             // Get both owned and accessible business managers
-            $ownedBusinesses = $this->getOwnedBusinessManagers($accessToken);
-            $accessibleBusinesses = $this->getAccessibleBusinessManagers($accessToken);
+            $ownedBusinesses = $this->getOwnedBusinessManagers();
+            $accessibleBusinesses = $this->getAccessibleBusinessManagers();
 
             // Merge and deduplicate
             $allBusinesses = $ownedBusinesses->merge($accessibleBusinesses)
@@ -859,11 +811,17 @@ final readonly class FacebookMarketingService
         } catch (Exception $e) {
             Log::error('Failed to get all business managers: '.$e->getMessage());
 
+            $errorCode = $this->extractFacebookErrorCode($e->getMessage());
+            $permissionMessage = $this->getPermissionErrorMessage($errorCode);
+            $permissionSolution = $this->getPermissionSolution();
+
             return [
                 'success' => false,
                 'message' => 'Failed to get business managers: '.$e->getMessage(),
                 'error' => $e->getMessage(),
-                'error_code' => $this->extractFacebookErrorCode($e->getMessage()),
+                'error_code' => $errorCode,
+                'permission_message' => $permissionMessage,
+                'permission_solution' => $permissionSolution,
             ];
         }
     }
@@ -932,28 +890,83 @@ final readonly class FacebookMarketingService
     }
 
     /**
+     * Initialize Facebook API
+     */
+    private function initializeApi(): void
+    {
+        if ($this->appId === '' || $this->appId === '0' || ($this->appSecret === '' || $this->appSecret === '0') || ($this->accessToken === '' || $this->accessToken === '0')) {
+            throw new Exception('Facebook API credentials not configured');
+        }
+
+        // dd($this->appId, $this->appSecret, $this->accessToken);
+        Api::init($this->appId, $this->appSecret, $this->accessToken);
+
+        if (config('app.debug')) {
+            Api::instance()->setLogger(new CurlLogger());
+        }
+    }
+
+    private function fetchBusinessManagersFromEdge(string $edge): Collection
+    {
+        $response = Api::instance()->call($edge, 'GET', [
+            'fields' => implode(',', [
+                'id',
+                'name',
+                'created_time',
+                'timezone_id',
+                'primary_page',
+                'is_hidden',
+                'link',
+            ]),
+        ]);
+
+        $data = $response->getContent()['data'] ?? [];
+
+        return collect($data)->map(static function (array $business): array {
+            return [
+                'bm_id' => (string) ($business['id'] ?? ''),
+                'name' => (string) ($business['name'] ?? ''),
+                'created_time' => $business['created_time'] ?? null,
+                'timezone_id' => $business['timezone_id'] ?? null,
+                'primary_page' => $business['primary_page'] ?? null,
+                'is_hidden' => $business['is_hidden'] ?? null,
+                'link' => $business['link'] ?? null,
+            ];
+        })->filter(static fn (array $business): bool => $business['bm_id'] !== '')->values();
+    }
+
+    private function isUnsupportedOwnedBusinessesEdgeError(Exception $exception): bool
+    {
+        $message = mb_strtolower($exception->getMessage());
+
+        return str_contains($message, 'nonexisting field')
+            && str_contains($message, 'owned_businesses');
+    }
+
+    /**
      * Transform Facebook AdAccount data to standardized format
      */
-    private function transformAdAccountData(object $accountData, ?string $businessManagerId = null): array
+    private function transformAdAccountData(object $accountData): array
     {
         return [
-            'facebook_ad_account_id' => $accountData->{AdAccountFields::ID},
+            'id' => $accountData->{AdAccountFields::ID},
             'name' => $accountData->{AdAccountFields::NAME},
             'status' => $this->mapAccountStatus($accountData->{AdAccountFields::ACCOUNT_STATUS}),
             'account_type' => 'business', // Default to business type
             'balance' => $accountData->{AdAccountFields::BALANCE} ? (int) ($accountData->{AdAccountFields::BALANCE} / 100 * 100) : 0,
             'currency' => $accountData->{AdAccountFields::CURRENCY},
             'timezone' => $accountData->{AdAccountFields::TIMEZONE_NAME},
-            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) $accountData->{AdAccountFields::SPEND_CAP} : null,
+            'spend_cap' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) $accountData->{AdAccountFields::SPEND_CAP} : null,
             'business_id' => $accountData->{AdAccountFields::BUSINESS},
             'created_time' => $accountData->{AdAccountFields::CREATED_TIME},
-            'disable_reason' => $this->mapDisableReason($accountData->{AdAccountFields::DISABLE_REASON}),
-            'disable_reason_description' => $this->getDisableReasonDescription($accountData->{AdAccountFields::DISABLE_REASON}),
+            'disable_reason' => [
+                'label' => AdAccountDisableReason::from($accountData->{AdAccountFields::DISABLE_REASON})->getLabel(),
+                'value' => AdAccountDisableReason::from($accountData->{AdAccountFields::DISABLE_REASON})->getDescription(),
+            ],
             'amount_spent' => $accountData->{AdAccountFields::AMOUNT_SPENT} ? (int) ($accountData->{AdAccountFields::AMOUNT_SPENT} / 100 * 100) : null,
             'act_id' => str_replace('act_', '', $accountData->{AdAccountFields::ID}),
-            'funding_source_details' => $accountData->{AdAccountFields::FUNDING_SOURCE_DETAILS},
-            'business_manager_id' => $businessManagerId,
-            'last_sync_at' => now(),
+            'payment_method' => $accountData->{AdAccountFields::FUNDING_SOURCE_DETAILS}['display_string'] ?? null,
+            'synced_at' => now(),
         ];
     }
 
@@ -965,7 +978,7 @@ final readonly class FacebookMarketingService
         return [
             'ad_account_id' => $accountData->{AdAccountFields::ID},
             'ad_account_name' => $accountData->{AdAccountFields::NAME},
-            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) $accountData->{AdAccountFields::SPEND_CAP} : null,
+            'spend_limit' => $accountData->{AdAccountFields::SPEND_CAP} ? (int) $accountData->{AdAccountFields::SPEND_CAP} / 100 : null,
             'currency' => $accountData->{AdAccountFields::CURRENCY},
             'balance' => $accountData->{AdAccountFields::BALANCE} ? (int) ($accountData->{AdAccountFields::BALANCE} / 100 * 100) : 0,
         ];
@@ -1155,38 +1168,6 @@ final readonly class FacebookMarketingService
     }
 
     /**
-     * Generate OAuth URL with required permissions
-     */
-    private function generateOAuthUrl(): string
-    {
-        $appId = config('services.facebook.app_id');
-        $redirectUri = config('services.facebook.redirect_uri', 'https://yourdomain.com/facebook/callback');
-        $scope = 'business_management,ads_management,pages_show_list';
-
-        return 'https://www.facebook.com/v21.0/dialog/oauth?'.http_build_query([
-            'client_id' => $appId,
-            'redirect_uri' => $redirectUri,
-            'scope' => $scope,
-        ]);
-    }
-
-    /**
-     * Initialize Facebook API
-     */
-    private function initializeApi(): void
-    {
-        if ($this->appId === '' || $this->appId === '0' || ($this->appSecret === '' || $this->appSecret === '0') || ($this->accessToken === '' || $this->accessToken === '0')) {
-            throw new Exception('Facebook API credentials not configured');
-        }
-
-        Api::init($this->appId, $this->appSecret, $this->accessToken);
-
-        if (config('app.debug')) {
-            Api::instance()->setLogger(new CurlLogger());
-        }
-    }
-
-    /**
      * Map Facebook account status to our internal status enum
      */
     private function mapAccountStatus(int $facebookStatus): AdAccountStatus
@@ -1203,66 +1184,6 @@ final readonly class FacebookMarketingService
             201 => AdAccountStatus::ANY_ACTIVE,
             202 => AdAccountStatus::ANY_CLOSED,
             default => AdAccountStatus::DISABLED, // Default to disabled for unknown statuses
-        };
-    }
-
-    /**
-     * Map Facebook disable reason codes to human-readable descriptions
-     */
-    private function mapDisableReason(?int $facebookDisableReason): string
-    {
-        if ($facebookDisableReason === null) {
-            return 'none';
-        }
-
-        return match ($facebookDisableReason) {
-            0 => 'none',
-            1 => 'ads_integrity_policy',
-            2 => 'ads_ip_review',
-            3 => 'risk_payment',
-            4 => 'gray_account_shut_down',
-            5 => 'ads_afc_review',
-            6 => 'business_integrity_rar',
-            7 => 'permanent_close',
-            8 => 'unused_reseller_account',
-            9 => 'unused_account',
-            10 => 'umbrella_ad_account',
-            11 => 'business_manager_integrity_policy',
-            12 => 'misrepresented_ad_account',
-            13 => 'aoab_deshare_legal_entity',
-            14 => 'ctx_thread_review',
-            15 => 'compromised_ad_account',
-            default => 'unknown',
-        };
-    }
-
-    /**
-     * Get human-readable description for disable reason
-     */
-    private function getDisableReasonDescription(?int $facebookDisableReason): string
-    {
-        if ($facebookDisableReason === null) {
-            return 'No restrictions';
-        }
-
-        return match ($facebookDisableReason) {
-            0 => 'No restrictions',
-            1 => 'Ads Integrity Policy violation',
-            2 => 'Ads IP Review required',
-            3 => 'Risk payment issues',
-            4 => 'Gray account shut down',
-            5 => 'Ads AFC Review required',
-            6 => 'Business Integrity RAR',
-            7 => 'Permanently closed',
-            8 => 'Unused reseller account',
-            9 => 'Unused account',
-            10 => 'Umbrella ad account',
-            11 => 'Business Manager Integrity Policy violation',
-            12 => 'Misrepresented ad account',
-            13 => 'AOAB Deshare Legal Entity',
-            14 => 'CTX Thread Review required',
-            15 => 'Compromised ad account',
-            default => 'Unknown restriction',
         };
     }
 }

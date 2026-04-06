@@ -17,9 +17,10 @@ return new class extends Migration
             $table->id();
             $table->foreignId('tenant_id')->constrained();
             $table->foreignId('business_manager_id')->constrained();
-            $table->string('name');
+            $table->foreignId('client_id')->nullable()->constrained();
+            $table->string('name')->index();
             $table->string('act_id')->unique();
-            $table->string('status');
+            $table->string('status')->index();
             $table->string('currency');
             $table->integer('balance')->default(0);
             // Budget and spending fields
@@ -54,7 +55,6 @@ return new class extends Migration
             $table->string('account_type')->default('business');
             $table->text('description')->nullable();
             $table->json('disable_reason')->nullable();
-            $table->timestamp('last_sync_at')->nullable();
             $table->timestamp('synced_at')->nullable();
             $table->timestamps();
         });

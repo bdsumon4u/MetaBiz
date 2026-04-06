@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 final class TenantPanelProvider extends PanelProvider
@@ -133,7 +134,17 @@ final class TenantPanelProvider extends PanelProvider
             ->tenantProfile(SettingsCluster::class)
             ->viteTheme('resources/css/filament/tenant/theme.css')
             ->unsavedChangesAlerts()
-            ->spa(hasPrefetching: true);
+            ->spa(hasPrefetching: true)
+            ->routes(function () {
+                Route::get('get-started', function () {
+                    // This is a placeholder route for the tenant panel's "Get Started" page.
+                    // You can implement this page as needed or remove this route if not required.
+                    return view('filament.tenant.get-started');
+                })->name('tenant.get-started');
+                Route::post('post', function () {
+                    // This is a dummy route to ensure the tenant panel's routes are registered and route caching works correctly.
+                })->name('tenant.dummy');
+            });
     }
 
     public function boot(): void

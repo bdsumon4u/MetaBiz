@@ -295,8 +295,7 @@ final class ImportAdAccounts extends Page implements HasForms
                         'account_type' => $comprehensiveData['account_type'],
                         'description' => $comprehensiveData['description'],
                         'disable_reason' => $comprehensiveData['disable_reason'],
-                        'synced_at' => now(),
-                        'last_sync_at' => $comprehensiveData['last_sync_at'],
+                        'synced_at' => $comprehensiveData['synced_at'],
                     ]);
 
                     $importedCount++;

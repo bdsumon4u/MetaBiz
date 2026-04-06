@@ -6,6 +6,7 @@ namespace App\Enums;
 
 enum BusinessManagerStatus: string
 {
+    case NONE = 'none';
     case ACTIVE = 'active';
     case INACTIVE = 'inactive';
     case SUSPENDED = 'suspended';
